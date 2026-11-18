@@ -146,6 +146,57 @@ test('cada persona ve sólo sus avisos y puede marcarlos como leídos', async ()
   }
 });
 
+test('reasignar a otra persona genera un aviso y un email para ella', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Tarea que cambia de manos',
+      responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    assert.equal(db.query('SELECT * FROM notices WHERE user_id = \'usr-integrante\'').length, 1);
+    const before = db.query('SELECT * FROM notices WHERE user_id = \'usr-valentina\'').length;
+
+    db.exec("INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-segundo','segundo@ejemplo.com','Segundo Norte',1,'2026-10-01T09:00:00.000Z')");
+    db.exec("INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-segundo','eq-operaciones','integrante','2026-10-01T09:00:00.000Z')");
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, {
+      responsable: 'usr-segundo'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+    const paraSegundo = db.query('SELECT * FROM notices WHERE user_id = \'usr-segundo\'');
+    assert.equal(paraSegundo.length, 1, 'La nueva responsable debe recibir un aviso');
+    assert.equal(db.query('SELECT * FROM notices WHERE user_id = \'usr-valentina\'').length, before, 'La coordinación no recibe aviso propio');
+    const payload = JSON.parse(mail.calls[mail.calls.length - 1].init.body);
+    assert.deepEqual(payload.to, ['segundo@ejemplo.com']);
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('un identificador hostil no marca avisos ajenos', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Tarea con aviso',
+      responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const real = db.query('SELECT id, read_at FROM notices')[0];
+    for (const hostile of ["' OR '1'='1", '%', '../', 'AVS-XXXX']) {
+      const response = await call(marcarAvisoLeido, request('POST', `/api/avisos/${encodeURIComponent(hostile)}/leido`, {}, { cookie }), env, { aviso: hostile });
+      assert.equal(response.status, 404, `El identificador hostil respondió ${response.status}: ${hostile}`);
+    }
+    assert.equal(db.query('SELECT read_at FROM notices')[0].read_at, real.read_at);
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
 test('sin sesión los avisos no se pueden leer', async () => {
   const db = seed();
   try {

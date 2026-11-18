@@ -103,15 +103,22 @@ export async function createApiBoard(width, { equipo, member }) {
     },
     openAssignment() {},
     async openNotice(noticeId) {
-      const target = state.notices.find((notice) => notice.id === noticeId) ?? state.notices[0];
+      const target = state.notices.find((notice) => notice.id === noticeId);
       if (!target) return;
       if (!target.leido) {
-        await fetch(`/api/avisos/${encodeURIComponent(target.id)}/leido`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({})
-        }).catch(() => undefined);
+        let confirmed = false;
+        try {
+          const response = await fetch(`/api/avisos/${encodeURIComponent(target.id)}/leido`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({})
+          });
+          confirmed = response.ok;
+        } catch {
+          confirmed = false;
+        }
+        if (!confirmed) return;
         target.leido = true;
         state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
       }

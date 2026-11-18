@@ -4,7 +4,7 @@
 // email is sent in the background and never blocks saving the task; if it
 // fails, the notice is still there.
 
-import { json, isSameOrigin, readJson, readSession, randomToken, appOrigin } from './access.mjs';
+import { json, isSameOrigin, readJson, readSession, randomToken } from './access.mjs';
 
 export async function crearAviso(env, { userId, actorId, teamId, task }) {
   if (!userId || userId === actorId) return null;
@@ -69,8 +69,4 @@ export async function marcarAvisoLeido({ request, env, params }) {
     if (!existing) return json({ ok: false, error: 'Aviso no encontrado.' }, 404);
   }
   return json({ ok: true });
-}
-
-export function avisoLink(env) {
-  return `${appOrigin(env)}/`;
 }
