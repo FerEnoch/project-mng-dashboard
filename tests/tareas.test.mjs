@@ -1,0 +1,199 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createTestD1 } from '../tools/sqlite-d1.mjs';
+import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
+import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+
+const ACCESS_SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', import.meta.url), 'utf8');
+const TASK_SCHEMA = readFileSync(new URL('../migrations/0002_tareas.sql', import.meta.url), 'utf8');
+const ORIGIN = 'https://tablero.example';
+
+function seed() {
+  const db = createTestD1(`${ACCESS_SCHEMA}\n${TASK_SCHEMA}`);
+  const now = new Date().toISOString();
+  db.exec(`INSERT INTO teams (id,name,created_at) VALUES ('eq-operaciones','Operaciones de clientes','${now}')`);
+  db.exec(`INSERT INTO teams (id,name,created_at) VALUES ('eq-privado','Equipo de otra organización','${now}')`);
+  db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-valentina','valentina.ruiz@ejemplo.com','Valentina Ruiz',1,'${now}')`);
+  db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-integrante','integrante@ejemplo.com','Integrante Norte',1,'${now}')`);
+  db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-otro','otro@ejemplo.com','Otro Integrante',1,'${now}')`);
+  db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-valentina','eq-operaciones','coordinador','${now}')`);
+  db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-integrante','eq-operaciones','integrante','${now}')`);
+  db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-otro','eq-privado','coordinador','${now}')`);
+  db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-0001','eq-operaciones','Revisar el presupuesto de imprenta','Comparar la versión revisada con las 250 unidades acordadas.','en curso','alta','usr-integrante','usr-valentina','2026-10-15','${now}','${now}')`);
+  db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-0002','eq-operaciones','Actualizar el listado de clientes','','pendiente','media','usr-valentina','usr-valentina',NULL,'${now}','${now}')`);
+  db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-9999','eq-privado','Tarea de otro equipo','','pendiente','media','usr-otro','usr-otro',NULL,'${now}','${now}')`);
+  return db;
+}
+
+function makeEnv(db) {
+  return { DB: db, APP_ORIGIN: ORIGIN, RESEND_API_KEY: 'clave', MAIL_FROM: 'Tablero <no-reply@ejemplo.com>' };
+}
+
+function request(method, path, body, headers = {}) {
+  return new Request(`${ORIGIN}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', origin: ORIGIN, ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}
+
+async function call(handler, req, env, params = {}) {
+  const pending = [];
+  const response = await handler({ request: req, env, waitUntil: (promise) => pending.push(promise), params });
+  await Promise.allSettled(pending);
+  return response;
+}
+
+// Sessions are created directly with a known cookie value, because the
+// emailed token only exists inside the mailer.
+async function sessionFor(db, userId) {
+  const env = makeEnv(db);
+  const { createHash, randomBytes } = await import('node:crypto');
+  const token = randomBytes(32).toString('base64url');
+  const now = new Date().toISOString();
+  const expires = new Date(Date.now() + 3600_000).toISOString();
+  db.exec(`INSERT INTO sessions (id,user_id,token_hash,created_at,expires_at,revoked_at) VALUES ('ses-${userId}','${userId}','${createHash('sha256').update(token).digest('hex')}','${now}','${expires}',NULL)`);
+  return { env, cookie: `__Host-board_session=${token}` };
+}
+
+test('un miembro ve las tareas de su equipo y no las de otro', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-integrante');
+    const propias = await call(listarTareas, request('GET', '/api/equipos/eq-operaciones/tareas', undefined, { cookie }), env, { equipo: 'eq-operaciones' });
+    assert.equal(propias.status, 200);
+    const listado = await propias.json();
+    assert.equal(listado.tareas.length, 2);
+    assert.ok(listado.tareas.every((task) => task.titulo !== 'Tarea de otro equipo'));
+
+    const ajenas = await call(listarTareas, request('GET', '/api/equipos/eq-privado/tareas', undefined, { cookie }), env, { equipo: 'eq-privado' });
+    assert.equal(ajenas.status, 404);
+
+    const sinSesion = await call(listarTareas, request('GET', '/api/equipos/eq-operaciones/tareas'), env, { equipo: 'eq-operaciones' });
+    assert.equal(sinSesion.status, 401);
+  } finally {
+    db.close();
+  }
+});
+
+test('un integrante no puede crear tareas', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-integrante');
+    const response = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', { titulo: 'Tarea inventada' }, { cookie }), env, { equipo: 'eq-operaciones' });
+    assert.equal(response.status, 403);
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM tasks')[0].total, 3);
+  } finally {
+    db.close();
+  }
+});
+
+test('la coordinación crea una tarea con responsable del equipo', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const response = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Confirmar la sala del cliente',
+      descripcion: 'Llamar al local.',
+      prioridad: 'alta',
+      responsable: 'usr-integrante',
+      vencimiento: '2026-10-20'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    assert.equal(response.status, 201);
+    const tarea = (await response.json()).tarea;
+    assert.equal(tarea.titulo, 'Confirmar la sala del cliente');
+    assert.equal(tarea.estado, 'pendiente');
+    assert.equal(tarea.prioridad, 'alta');
+    assert.equal(tarea.responsable.id, 'usr-integrante');
+    assert.equal(tarea.vencimiento, '2026-10-20');
+  } finally {
+    db.close();
+  }
+});
+
+test('no se puede asignar a alguien de otro equipo', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const response = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Tarea mal asignada',
+      responsable: 'usr-otro'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    assert.equal(response.status, 400);
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM tasks')[0].total, 3);
+  } finally {
+    db.close();
+  }
+});
+
+test('el responsable actualiza el estado de su tarea', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-integrante');
+    const response = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-0001', { estado: 'completada' }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-0001' });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).tarea.estado, 'completada');
+    assert.equal(db.query("SELECT status FROM tasks WHERE id='TSK-0001'")[0].status, 'completada');
+  } finally {
+    db.close();
+  }
+});
+
+test('un miembro no actualiza tareas ajenas ni otros campos', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-integrante');
+    const ajena = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-0002', { estado: 'completada' }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-0002' });
+    assert.equal(ajena.status, 403);
+    const otroCampo = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-0001', { titulo: 'Nuevo título' }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-0001' });
+    assert.equal(otroCampo.status, 403);
+    assert.equal(db.query("SELECT title FROM tasks WHERE id='TSK-0001'")[0].title, 'Revisar el presupuesto de imprenta');
+    assert.equal(db.query("SELECT status FROM tasks WHERE id='TSK-0002'")[0].status, 'pendiente');
+  } finally {
+    db.close();
+  }
+});
+
+test('la coordinación reasigna y ajusta la prioridad', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const response = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-0001', {
+      responsable: 'usr-valentina',
+      prioridad: 'baja',
+      vencimiento: '2026-11-01'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-0001' });
+    assert.equal(response.status, 200);
+    const tarea = (await response.json()).tarea;
+    assert.equal(tarea.responsable.id, 'usr-valentina');
+    assert.equal(tarea.prioridad, 'baja');
+    assert.equal(tarea.vencimiento, '2026-11-01');
+  } finally {
+    db.close();
+  }
+});
+
+test('un estado inválido se rechaza y la tarea no cambia', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-integrante');
+    const response = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-0001', { estado: 'inventado' }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-0001' });
+    assert.equal(response.status, 400);
+    assert.equal(db.query("SELECT status FROM tasks WHERE id='TSK-0001'")[0].status, 'en curso');
+  } finally {
+    db.close();
+  }
+});
+
+test('una tarea de otro equipo no existe para este equipo', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const response = await call(actualizarTarea, request('PATCH', '/api/equipos/eq-operaciones/tareas/TSK-9999', { estado: 'completada' }, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-9999' });
+    assert.equal(response.status, 404);
+    assert.equal(db.query("SELECT status FROM tasks WHERE id='TSK-9999'")[0].status, 'pendiente');
+  } finally {
+    db.close();
+  }
+});

@@ -9,6 +9,8 @@ export async function listarEquipos({ request, env }) {
   const teams = await listTeams(env, session);
   return json({
     ok: true,
+    id: session.user_id,
+    nombre: session.display_name,
     equipos: teams.map((team) => ({ id: team.id, nombre: team.name, rol: team.role }))
   });
 }

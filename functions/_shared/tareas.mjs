@@ -1,0 +1,200 @@
+// Task endpoints. Reads are scoped to the signed-in member's team; writes
+// follow the agreed rules: coordination manages the board, and a member may
+// only change the status of a task assigned to them.
+
+import { json, readJson, readSession, findTeam, randomToken } from './access.mjs';
+
+export const ESTADOS = ['pendiente', 'en curso', 'en revision', 'completada', 'cancelada'];
+export const PRIORIDADES = ['baja', 'media', 'alta'];
+const MAX_TASK_BODY = 8192;
+
+const SELECT_TASKS = `
+  SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at, t.updated_at,
+         t.assignee_id, u.display_name AS assignee_name
+  FROM tasks t
+  LEFT JOIN users u ON u.id = t.assignee_id
+  WHERE t.team_id = ?
+  ORDER BY t.created_at, t.id`;
+
+const SELECT_TASK = `
+  SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at, t.updated_at,
+         t.assignee_id, u.display_name AS assignee_name
+  FROM tasks t
+  LEFT JOIN users u ON u.id = t.assignee_id
+  WHERE t.id = ? AND t.team_id = ?`;
+
+function taskView(row) {
+  return {
+    id: row.id,
+    titulo: row.title,
+    descripcion: row.description,
+    estado: row.status,
+    prioridad: row.priority,
+    responsable: row.assignee_id ? { id: row.assignee_id, nombre: row.assignee_name } : null,
+    vencimiento: row.due_date,
+    creado: row.created_at,
+    actualizado: row.updated_at
+  };
+}
+
+async function requireTeam(request, env, params) {
+  const session = await readSession(request, env);
+  if (!session) return { failure: json({ ok: false, error: 'Sesión inválida o vencida.' }, 401) };
+  const team = await findTeam(env, session, params.equipo);
+  if (!team) return { failure: json({ ok: false, error: 'Equipo no encontrado.' }, 404) };
+  return { session, team };
+}
+
+function isCoordinator(team) {
+  return team.role === 'coordinador';
+}
+
+function readTitle(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function readDescription(value) {
+  return typeof value === 'string' ? value.trim().slice(0, 4000) : '';
+}
+
+function readDueDate(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? undefined : value;
+}
+
+// A responsible member must belong to the same team. Returns the member id, or
+// undefined when the value does not resolve.
+async function resolveAssignee(env, teamId, value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  const key = value.trim();
+  if (!key) return null;
+  const member = await env.DB
+    .prepare(
+      `SELECT u.id FROM users u
+       JOIN memberships m ON m.user_id = u.id
+       WHERE m.team_id = ? AND (u.id = ? OR u.email_normalized = ?)`
+    )
+    .bind(teamId, key, key.toLowerCase())
+    .first();
+  return member ? member.id : undefined;
+}
+
+export async function listarTareas({ request, env, params }) {
+  const context = await requireTeam(request, env, params);
+  if (context.failure) return context.failure;
+  const result = await env.DB.prepare(SELECT_TASKS).bind(context.team.id).all();
+  return json({ ok: true, tareas: result.results.map(taskView) });
+}
+
+export async function crearTarea({ request, env, params }) {
+  const context = await requireTeam(request, env, params);
+  if (context.failure) return context.failure;
+  if (!isCoordinator(context.team)) {
+    return json({ ok: false, error: 'Sólo la coordinación puede crear tareas.' }, 403);
+  }
+
+  const parsed = await readJson(request, MAX_TASK_BODY);
+  if (!parsed.ok) {
+    const tooLarge = parsed.reason === 'too-large';
+    return json({ ok: false, error: tooLarge ? 'La tarea es demasiado grande.' : 'Datos inválidos.' }, tooLarge ? 413 : 400);
+  }
+  const body = parsed.body;
+
+  const title = readTitle(body.titulo);
+  if (!title || title.length > 200) {
+    return json({ ok: false, error: 'La tarea necesita un título de hasta 200 caracteres.' }, 400);
+  }
+  const priority = PRIORIDADES.includes(body.prioridad) ? body.prioridad : 'media';
+  const dueDate = readDueDate(body.vencimiento);
+  if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
+  const assigneeId = await resolveAssignee(env, context.team.id, body.responsable);
+  if (assigneeId === undefined) {
+    return json({ ok: false, error: 'La persona responsable no pertenece al equipo.' }, 400);
+  }
+
+  const now = new Date().toISOString();
+  const id = `TSK-${randomToken(5).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
+  await env.DB
+    .prepare(
+      `INSERT INTO tasks (id, team_id, title, description, status, priority, assignee_id, created_by, due_date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'pendiente', ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      context.team.id,
+      title,
+      readDescription(body.descripcion),
+      priority,
+      assigneeId,
+      context.session.user_id,
+      dueDate,
+      now,
+      now
+    )
+    .run();
+
+  const created = await env.DB.prepare(SELECT_TASK).bind(id, context.team.id).first();
+  return json({ ok: true, tarea: taskView(created) }, 201);
+}
+
+export async function actualizarTarea({ request, env, params }) {
+  const context = await requireTeam(request, env, params);
+  if (context.failure) return context.failure;
+
+  const current = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
+  if (!current) return json({ ok: false, error: 'Tarea no encontrada.' }, 404);
+
+  const coordinator = isCoordinator(context.team);
+  const ownTask = current.assignee_id === context.session.user_id;
+  if (!coordinator && !ownTask) {
+    return json({ ok: false, error: 'Sólo podés actualizar las tareas que tenés asignadas.' }, 403);
+  }
+
+  const parsed = await readJson(request, MAX_TASK_BODY);
+  if (!parsed.ok) {
+    const tooLarge = parsed.reason === 'too-large';
+    return json({ ok: false, error: tooLarge ? 'La tarea es demasiado grande.' : 'Datos inválidos.' }, tooLarge ? 413 : 400);
+  }
+  const body = parsed.body;
+  const allowed = coordinator
+    ? ['titulo', 'descripcion', 'estado', 'prioridad', 'responsable', 'vencimiento']
+    : ['estado'];
+  const rejected = Object.keys(body).filter((key) => !allowed.includes(key));
+  if (rejected.length > 0) {
+    return json({ ok: false, error: 'No podés modificar esos campos.' }, 403);
+  }
+
+  const title = 'titulo' in body ? readTitle(body.titulo) : current.title;
+  if (!title || title.length > 200) {
+    return json({ ok: false, error: 'La tarea necesita un título de hasta 200 caracteres.' }, 400);
+  }
+  const description = 'descripcion' in body ? readDescription(body.descripcion) : current.description;
+  const status = 'estado' in body ? body.estado : current.status;
+  if (!ESTADOS.includes(status)) return json({ ok: false, error: 'El estado no es válido.' }, 400);
+  const priority = 'prioridad' in body ? body.prioridad : current.priority;
+  if (!PRIORIDADES.includes(priority)) return json({ ok: false, error: 'La prioridad no es válida.' }, 400);
+  const dueDate = 'vencimiento' in body ? readDueDate(body.vencimiento) : current.due_date;
+  if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
+  const assigneeId = 'responsable' in body
+    ? await resolveAssignee(env, context.team.id, body.responsable)
+    : current.assignee_id;
+  if (assigneeId === undefined) {
+    return json({ ok: false, error: 'La persona responsable no pertenece al equipo.' }, 400);
+  }
+
+  const now = new Date().toISOString();
+  await env.DB
+    .prepare(
+      `UPDATE tasks
+       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, due_date = ?, updated_at = ?
+       WHERE id = ? AND team_id = ?`
+    )
+    .bind(title, description, status, priority, assigneeId, dueDate, now, params.tarea, context.team.id)
+    .run();
+
+  const updated = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
+  return json({ ok: true, tarea: taskView(updated) });
+}
