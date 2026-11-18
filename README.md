@@ -1,6 +1,6 @@
 # Team task board
 
-A dependency-free, Spanish-language static frontend. The runnable app lives in `public/`; approved design artifacts remain separate in `design/`.
+A dependency-free, Spanish-language team board prototype plus a real email-link access service for Cloudflare Pages Functions and D1. The runnable app lives in `public/`; approved design artifacts remain separate in `design/`. **The board at `/` is still a fixture demo; the access service already enforces team membership on the server.**
 
 ## Local preview
 
@@ -10,7 +10,15 @@ From the repository root, run:
 python3 -m http.server 4173 --bind 127.0.0.1 --directory public
 ```
 
-Open `http://127.0.0.1:4173/` in a browser. Stop the preview with Ctrl+C. No installation or build is needed. Serve over HTTP rather than opening the HTML file directly, because the app uses ES modules.
+Open `http://127.0.0.1:4173/` in a browser. Stop the preview with Ctrl+C. No installation or build is needed. Serve over HTTP rather than opening the HTML file directly, because the app uses ES modules. This static preview does **not** run the access API.
+
+For the access flow, run the local harness instead:
+
+```sh
+node tools/dev-server.mjs
+```
+
+It serves the same static files and the real Pages Functions on `http://127.0.0.1:8788/`, backed by Node's built-in SQLite instead of D1. Emails are not sent: the sign-in link that would have been emailed is printed in the terminal. It seeds a fictional member (`valentina.ruiz@ejemplo.com`) with two teams.
 
 ## Demo flows
 
@@ -28,8 +36,12 @@ All user-facing text, accessible labels, sample content and formatted dates use 
 - `public/board.mjs`: rendering, responsive layout selection, focus handling and user interaction.
 - `public/board.css`: responsive styling, visible focus, reduced-motion support and touch-sized controls.
 - `public/index.html`: semantic app shell and a visible demo disclaimer.
+- `public/acceso.html` and `public/acceso.mjs`: the invitation sign-in page.
+- `functions/`: Pages Functions for the access service (`/api/*`).
+- `migrations/0001_access.sql`: teams, invited members, memberships, login challenges and sessions.
+- `tools/`: local development harness and the SQLite adapter that also backs the tests.
 
-Changes exist only in the current page's memory and reset on reload. Other members' status updates are rejected by the local model, and snapshots are defensive copies. **This is fixture-level UX, not real authorization or server-enforced team isolation.** There is no sign-in, backend, persistence, real data, task creation, coordination interface, delivery service or external asset. The sample notice does not send email or any other notification. `public/` is a future static hosting output, not a deployed service.
+Changes to the demo board exist only in the current page's memory and reset on reload. Other members' status updates are rejected by the local model, and snapshots are defensive copies. **This is fixture-level UX, not real authorization.** The `/acceso` flow and `/api/*` service do enforce team membership on the server, but only for team metadata. Task persistence, an authenticated board, task creation, coordination screens and assignment notifications are not implemented. Nothing is deployed and no provider account is verified.
 
 ## Deterministic checks
 
@@ -40,7 +52,74 @@ node --test tests/board.test.mjs
 node --check public/board.mjs && node --check public/board-state.mjs && node --test tests/board.test.mjs
 ```
 
-The five focused tests cover Spanish document/navigation, initial breakpoint behavior, team visibility versus assignment filtering, accepted/rejected status changes with unchanged rejected state, and notice targeting. They exercise the exported model and inspect the document; they do not replace browser verification.
+The five board tests cover Spanish document/navigation, initial breakpoint behavior, team visibility versus assignment filtering, accepted/rejected status changes with unchanged rejected state, and notice targeting. They exercise the exported model and inspect the document; they do not replace browser verification.
+
+The access tests need Node.js v25 with built-in `node:sqlite` (experimental) and no network access:
+
+```sh
+node --test tests/access.test.mjs
+node --test tests/*.test.mjs && node --check public/acceso.mjs && git diff --check
+```
+
+They call the Pages handlers with `Request`/`Response`, run the real migration and parameterized SQL against the in-memory SQLite adapter (ordered transactional batches) and mock outbound `fetch`. They cover neutral responses for known and unknown addresses, origin rejection, link delivery without exposing the token, the resend cooldown, single-use redemption including a parallel attempt, expiry, cookie flags, membership isolation, membership revocation and logout. This does not emulate the full Cloudflare runtime, real email delivery or browser cookie enforcement.
+
+## Access service (invitation by email link)
+
+### Configuration
+
+Cloudflare Pages serves `public/` as the static output; `functions/` at the repository root provides the API. `public/_routes.json` routes only `/api/*` to Functions, so `/acceso` stays a static page.
+
+| Binding / variable | Purpose |
+| --- | --- |
+| `DB` | D1 database with `migrations/0001_access.sql` applied. |
+| `APP_ORIGIN` | Exact canonical origin of the deployment, without a trailing slash. Requests from any other origin are rejected. |
+| `MAIL_FROM` | Configured sender, for example `Tablero <acceso@example.com>`. |
+| `RESEND_API_KEY` | Secret for the mail provider. Never commit it. |
+
+Local development applies the migration and runs Pages with the `DB` binding:
+
+```sh
+npx wrangler d1 execute DB --local --file=migrations/0001_access.sql
+npx wrangler pages dev --d1 DB --local-protocol https
+```
+
+`wrangler.tomlc` carries the binding and the placeholder database id. No Wrangler executable was available in this environment, so no Pages runtime check was performed here.
+
+### Invited members
+
+There is no public sign-up and no admin endpoint. An operator registers members and their teams with SQL, for example:
+
+```sql
+INSERT INTO teams (id, name, created_at) VALUES ('eq-operaciones', 'Operaciones de clientes', '2026-10-01T09:00:00.000Z');
+INSERT INTO users (id, email_normalized, display_name, active, created_at)
+VALUES ('usr-valentina', 'valentina.ruiz@ejemplo.com', 'Valentina Ruiz', 1, '2026-10-01T09:00:00.000Z');
+INSERT INTO memberships (user_id, team_id, role, created_at)
+VALUES ('usr-valentina', 'eq-operaciones', 'coordinador', '2026-10-01T09:00:00.000Z');
+```
+
+Roles are `coordinador` or `integrante`; membership is many-to-many. Removing a membership row revokes access to that team immediately, including for existing sessions. A member without any team membership cannot request a link.
+
+### Endpoints
+
+| Endpoint | Behaviour |
+| --- | --- |
+| `POST /api/acceso/solicitar` | Body `{ "email": "…" }`. Known, unknown and throttled addresses get the same **202** and the same generic message, so the endpoint cannot be used to find out who belongs to a team. |
+| `POST /api/acceso/confirmar` | Body `{ "token": "…" }`. Redeems the link once and sets the session cookie. An invalid, expired, already used or revoked link gets **401** and no cookie. |
+| `POST /api/acceso/salir` | Revokes the presented session and expires the cookie. |
+| `GET /api/equipos` | The teams of the signed-in member only. **401** without a valid session. |
+| `GET /api/equipos/:equipo` | One team of the member. **401** without a session, **404** for a team the member does not belong to. |
+
+### Security decisions
+
+- Links and sessions use 32 random bytes from Web Crypto; only SHA-256 hashes are stored. A link lasts 15 minutes, a session 7 days.
+- The link travels in the URL fragment (`/acceso#token=…`), which is never sent to the server. The page removes it from the address bar before any request and requires a button press, so link previewers never consume it.
+- The session cookie is host-only `__Host-board_session` with `Secure; HttpOnly; SameSite=Strict; Path=/`.
+- Every request checks the origin against `APP_ORIGIN`; host and forwarded headers are never trusted.
+- Issuance is a guarded `UPSERT` with a 60-second cooldown per recipient that survives redemption.
+- Redemption is one ordered D1 transaction: the challenge is consumed and the session is created together, so a link works exactly once even when two requests arrive together. It relies on `.meta.changes`, not on `RETURNING`.
+- Every response is `Cache-Control: no-store`, the errors are in Spanish and no token, link or provider detail is ever logged or returned.
+
+**Before a real release:** add per-IP and edge abuse controls (the recipient cooldown alone is not enough), verify the sending domain and real Pages behaviour, define operator procedures for provisioning, revocation and retention, and schedule cleanup of expired sessions and challenges.
 
 ## Browser verification handoff
 
@@ -52,5 +131,6 @@ Useful selectors:
 - Mobile: `.task-card` (two in My tasks, six in team view); `#toggle-OPS-041[aria-expanded]`, `#detail-OPS-041`.
 - Update: `#toggle-OPS-041`, `#status-OPS-041`, `form[data-update="OPS-041"] .apply-status`, `#feedback[role="status"]`.
 - Notice: `#notice-link`, `#inbox-view`, `#open-assignment`; target `#heading-OPS-042` on mobile or `#detail-title` on desktop, and selected task `#toggle-OPS-042`.
+- Access page: `#request-form`, `#email`, `#request-submit`, `#token-panel`, `#confirm-button`, `#session-panel`, `#team-list li`, `#sign-out`, `#feedback`.
 
-Check actual HTTP rendering at desktop and mobile widths (including 850/851), keyboard/focus behavior, live feedback, Spanish copy, long text and zoom reflow, absence of horizontal page overflow, and reload reset. The implementation worker does not start a server or claim browser/visual verification; the parent owns those checks.
+Check actual HTTP rendering at desktop and mobile widths (including 850/851), keyboard/focus behavior, live feedback, Spanish copy, long text and zoom reflow, absence of horizontal page overflow, and reload reset.

@@ -1,0 +1,11 @@
+name = "project-mng-dashboard"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+# Local development binds D1 by name, so the placeholder id is not used there.
+# For a deployed database replace it with the id from `npx wrangler d1 info <name>`.
+[[d1_databases]]
+binding = "DB"
+database_name = "tablero-equipos"
+database_id = "REEMPLAZAR_CON_EL_ID_DE_LA_BASE"
+preview_database_id = "DB"

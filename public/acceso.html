@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#5535b7">
+  <title>Norte · Acceso al tablero</title>
+  <link rel="stylesheet" href="./board.css">
+  <script type="module" src="./acceso.mjs"></script>
+  <style>
+    main { max-width: 560px; }
+    .access-card { border: 1px solid var(--line); border-radius: 10px; background: white; padding: 26px 26px 28px; }
+    .access-card h2 { font-size: 17px; margin: 0 0 6px; }
+    .field { display: block; margin: 18px 0 6px; font-size: 13px; font-weight: 650; }
+    input[type="email"] { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #92929f; border-radius: 7px; background: white; }
+    .primary { background: var(--accent); border-color: var(--accent); color: white; font-weight: 650; }
+    .primary:hover { background: #452a9a; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .notice { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 16px; background: var(--tint); }
+    .notice h3 { font-size: 15px; margin: 0 0 6px; }
+    .team-list { list-style: none; margin: 14px 0 0; padding: 0; }
+    .team-list li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .team-list li:last-child { border-bottom: 0; }
+    .role { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+    .feedback { margin-top: 16px; font-size: 14px; }
+    .feedback[data-state="error"] { color: #8c1d1d; }
+    .feedback[data-state="ok"] { color: #1c6b3a; }
+    .local-note { margin-top: 22px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir al contenido</a>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
+    <div class="workspace"><strong>Tablero de tareas</strong><span> / Acceso</span></div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">Acceso por invitación</p>
+        <h1 id="page-title" tabindex="-1">Entrá al tablero</h1>
+        <p class="subtitle">Pedí un enlace y abrilo en este dispositivo. No necesitás contraseña.</p>
+      </div>
+    </section>
+
+    <section class="access-card" aria-labelledby="form-title">
+      <h2 id="form-title">Pedir un enlace de acceso</h2>
+      <p class="small">Sólo los integrantes invitados por una persona coordinadora pueden entrar.</p>
+      <form id="request-form" novalidate>
+        <label class="field" for="email">Tu email de trabajo</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="nombre@organizacion.com">
+        <div class="actions">
+          <button class="primary" type="submit" id="request-submit">Enviar enlace</button>
+        </div>
+      </form>
+
+      <div id="token-panel" class="notice" hidden>
+        <h3 id="token-title">Confirmá tu acceso</h3>
+        <p class="small" id="token-hint">Encontramos un enlace de acceso. Confirmá para entrar.</p>
+        <div class="actions">
+          <button class="primary" type="button" id="confirm-button">Entrar al tablero</button>
+          <button type="button" id="restart-button">Usar otro email</button>
+        </div>
+      </div>
+
+      <div id="session-panel" hidden>
+        <h2 id="session-title">Sesión activa</h2>
+        <p class="small" id="session-name"></p>
+        <ul class="team-list" id="team-list"></ul>
+        <div class="actions">
+          <button type="button" id="sign-out">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+    </section>
+
+    <p class="local-note">
+      <strong>Entorno de demostración.</strong> Las cuentas y los equipos se dan de alta desde la base de datos,
+      no hay registro público. El tablero que se abre después sigue siendo una maqueta con datos ficticios.
+    </p>
+  </main>
+</body>
+</html>

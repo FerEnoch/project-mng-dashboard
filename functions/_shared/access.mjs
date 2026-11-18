@@ -1,0 +1,151 @@
+// Shared helpers for the access API: origin checks, token handling, cookies,
+// session lookup and the team membership queries.
+
+export const SESSION_COOKIE = '__Host-board_session';
+export const LOGIN_TTL_MS = 15 * 60 * 1000;
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const RESEND_COOLDOWN_MS = 60 * 1000;
+export const MAX_BODY_BYTES = 2048;
+
+export function json(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      ...extraHeaders
+    }
+  });
+}
+
+// Emails are normalized in JavaScript on purpose: SQLite lower() is ASCII-only.
+export function normalizeEmail(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 254) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return null;
+  return trimmed.normalize('NFC').toLowerCase();
+}
+
+// The request origin must match the configured APP_ORIGIN exactly, and a
+// browser-supplied Origin header must agree. Host headers are never trusted.
+export function isSameOrigin(request, env) {
+  const configured = typeof env.APP_ORIGIN === 'string' ? env.APP_ORIGIN : '';
+  if (!configured) return false;
+  let expected;
+  let actual;
+  try {
+    expected = new URL(configured).origin;
+    actual = new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+  if (actual !== expected) return false;
+  const header = request.headers.get('origin');
+  return !header || header === expected;
+}
+
+export async function readJson(request, maxBytes = MAX_BODY_BYTES) {
+  const declared = Number(request.headers.get('content-length') || '0');
+  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, reason: 'too-large' };
+  let raw = '';
+  try {
+    raw = await request.text();
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (raw.length > maxBytes) return { ok: false, reason: 'too-large' };
+  if (raw.trim() === '') return { ok: true, body: {} };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, reason: 'invalid' };
+    return { ok: true, body: parsed };
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+}
+
+export function randomToken(byteLength = 32) {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function hashToken(token) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function isTokenFormat(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(value);
+}
+
+export function parseCookies(header) {
+  const cookies = {};
+  if (!header) return cookies;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim();
+    if (!name) continue;
+    cookies[name] = decodeURIComponent(part.slice(separator + 1).trim());
+  }
+  return cookies;
+}
+
+export function sessionCookie(token, maxAgeSeconds) {
+  return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${maxAgeSeconds}; Secure; HttpOnly; SameSite=Strict`;
+}
+
+export function clearedSessionCookie() {
+  return `${SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
+}
+
+export function appOrigin(env) {
+  return String(env.APP_ORIGIN || '').replace(/\/+$/, '');
+}
+
+export async function readSession(request, env) {
+  const token = parseCookies(request.headers.get('cookie'))[SESSION_COOKIE];
+  if (!token) return null;
+  const row = await env.DB
+    .prepare(
+      `SELECT s.id AS session_id, s.user_id, u.display_name
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.active = 1`
+    )
+    .bind(await hashToken(token), new Date().toISOString())
+    .first();
+  return row ?? null;
+}
+
+export async function listTeams(env, session) {
+  const result = await env.DB
+    .prepare(
+      `SELECT t.id AS id, t.name AS name, m.role AS role
+       FROM memberships m
+       JOIN teams t ON t.id = m.team_id
+       WHERE m.user_id = ?
+       ORDER BY t.name COLLATE NOCASE`
+    )
+    .bind(session.user_id)
+    .all();
+  return result.results;
+}
+
+export async function findTeam(env, session, teamId) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(teamId || ''))) return null;
+  const row = await env.DB
+    .prepare(
+      `SELECT t.id AS id, t.name AS name, m.role AS role
+       FROM teams t
+       JOIN memberships m ON m.team_id = t.id
+       WHERE t.id = ? AND m.user_id = ?`
+    )
+    .bind(String(teamId), session.user_id)
+    .first();
+  return row ?? null;
+}
