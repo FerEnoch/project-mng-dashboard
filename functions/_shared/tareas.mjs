@@ -60,8 +60,12 @@ function readDescription(value) {
 function readDueDate(value) {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(parsed.getTime()) ? undefined : value;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  // Reject dates that do not exist, such as 2026-02-30.
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return undefined;
+  return value;
 }
 
 // A responsible member must belong to the same team. Returns the member id, or
@@ -102,12 +106,17 @@ export async function crearTarea({ request, env, params }) {
     return json({ ok: false, error: tooLarge ? 'La tarea es demasiado grande.' : 'Datos inválidos.' }, tooLarge ? 413 : 400);
   }
   const body = parsed.body;
+  const allowed = ['titulo', 'descripcion', 'prioridad', 'responsable', 'vencimiento'];
+  if (Object.keys(body).some((key) => !allowed.includes(key))) {
+    return json({ ok: false, error: 'Datos inválidos.' }, 400);
+  }
 
   const title = readTitle(body.titulo);
   if (!title || title.length > 200) {
     return json({ ok: false, error: 'La tarea necesita un título de hasta 200 caracteres.' }, 400);
   }
-  const priority = PRIORIDADES.includes(body.prioridad) ? body.prioridad : 'media';
+  const priority = body.prioridad === undefined ? 'media' : body.prioridad;
+  if (!PRIORIDADES.includes(priority)) return json({ ok: false, error: 'La prioridad no es válida.' }, 400);
   const dueDate = readDueDate(body.vencimiento);
   if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
   const assigneeId = await resolveAssignee(env, context.team.id, body.responsable);

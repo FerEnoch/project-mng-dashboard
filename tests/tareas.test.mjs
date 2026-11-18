@@ -186,6 +186,28 @@ test('un estado inválido se rechaza y la tarea no cambia', async () => {
   }
 });
 
+test('la creación rechaza datos inválidos sin tocar lo almacenado', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const before = JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id'));
+    const cases = [
+      { titulo: 'Prioridad inválida', body: { titulo: 'Tarea', prioridad: 'urgente' } },
+      { titulo: 'Fecha inexistente', body: { titulo: 'Tarea', vencimiento: '2026-02-30' } },
+      { titulo: 'Sin título', body: { prioridad: 'alta' } },
+      { titulo: 'Campo desconocido', body: { titulo: 'Tarea', estado: 'completada' } },
+      { titulo: 'Equipo ajeno', body: { titulo: 'Tarea', team_id: 'eq-privado' } }
+    ];
+    for (const item of cases) {
+      const response = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', item.body, { cookie }), env, { equipo: 'eq-operaciones' });
+      assert.equal(response.status, 400, `${item.titulo} respondió ${response.status}`);
+    }
+    assert.equal(JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id')), before, 'Las tareas almacenadas cambiaron');
+  } finally {
+    db.close();
+  }
+});
+
 test('una tarea de otro equipo no existe para este equipo', async () => {
   const db = seed();
   try {
