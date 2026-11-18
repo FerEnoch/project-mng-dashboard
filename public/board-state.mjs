@@ -2,7 +2,7 @@
 // These client-side guards are UX rules, not authorization.
 export const BREAKPOINT = 850;
 export const navigation = Object.freeze({ my: 'Mis tareas', team: 'Tablero del equipo', inbox: 'Avisos' });
-export const statuses = Object.freeze(['Por hacer', 'En curso', 'En revisión', 'Hecha']);
+export const statuses = Object.freeze(['Por hacer', 'En curso', 'En revisión', 'Hecha', 'Cancelada']);
 const me = { id: 'valentina', name: 'Valentina Ruiz', initials: 'VR' };
 const team = { id: 'operaciones', name: 'Operaciones de clientes' };
 const fixtures = [

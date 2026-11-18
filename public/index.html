@@ -12,8 +12,11 @@
   <a class="skip-link" href="#main">Ir al contenido</a>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
-    <div class="workspace"><strong>Estudio Norte</strong><span> / Operaciones de clientes</span></div>
-    <div class="profile"><span class="avatar" aria-hidden="true">VR</span><div><strong>Valentina Ruiz</strong><span class="small">Integrante del equipo</span></div></div>
+    <div class="workspace"><strong id="workspace-org">Estudio Norte</strong><span> / <span id="workspace-team">Operaciones de clientes</span></span></div>
+    <label class="team-switch" for="team-select" hidden>Equipo
+      <select id="team-select" name="equipo"></select>
+    </label>
+    <div class="profile"><span class="avatar" aria-hidden="true">VR</span><div><strong id="profile-name">Valentina Ruiz</strong><span class="small" id="profile-role">Integrante del equipo</span></div></div>
   </header>
   <div class="team-context"><strong>Operaciones de clientes</strong><span> · Estudio Norte</span></div>
   <nav class="navigation" aria-label="Navegación principal">
@@ -39,7 +42,7 @@
     </section>
     <section id="inbox-view" aria-labelledby="page-title" hidden></section>
     <p class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-    <footer class="demo-note"><strong>Demo local · Datos ficticios.</strong> Los cambios se pierden al recargar. Sin inicio de sesión, almacenamiento ni envíos. Las restricciones son solo de esta interfaz: no hay autorización ni aislamiento entre equipos verificados por un servidor. El <a href="./acceso">acceso por invitación</a> ya funciona contra el servicio local: esa parte sí valida los equipos en el servidor.</footer>
+    <footer class="demo-note" id="board-note"><strong>Demo local · Datos ficticios.</strong> Los cambios se pierden al recargar. Sin inicio de sesión, almacenamiento ni envíos. Las restricciones son solo de esta interfaz: no hay autorización ni aislamiento entre equipos verificados por un servidor. El <a href="./acceso">acceso por invitación</a> ya funciona contra el servicio local: esa parte sí valida los equipos en el servidor.</footer>
     <noscript><p class="notice">Activá JavaScript para consultar las tareas de esta demo.</p></noscript>
   </main>
 </body>

@@ -37,11 +37,13 @@ All user-facing text, accessible labels, sample content and formatted dates use 
 - `public/board.css`: responsive styling, visible focus, reduced-motion support and touch-sized controls.
 - `public/index.html`: semantic app shell and a visible demo disclaimer.
 - `public/acceso.html` and `public/acceso.mjs`: the invitation sign-in page.
+- `public/board-api.mjs`: the API-backed data source, with the same surface as the fixture model.
 - `functions/`: Pages Functions for the access service (`/api/*`).
 - `migrations/0001_access.sql`: teams, invited members, memberships, login challenges and sessions.
+- `migrations/0002_tareas.sql`: tasks, with one team and one responsible member each.
 - `tools/`: local development harness and the SQLite adapter that also backs the tests.
 
-Changes to the demo board exist only in the current page's memory and reset on reload. Other members' status updates are rejected by the local model, and snapshots are defensive copies. **This is fixture-level UX, not real authorization.** The `/acceso` flow and `/api/*` service do enforce team membership on the server, but only for team metadata. Task persistence, an authenticated board, task creation, coordination screens and assignment notifications are not implemented. Nothing is deployed and no provider account is verified.
+Changes to the demo board exist only in the current page's memory and reset on reload. Other members' status updates are rejected by the local model, and snapshots are defensive copies. **This is fixture-level UX, not real authorization.** When the visitor has no session the board stays in demo mode; with a session it reads and writes the signed-in member's team through the API. There is still no interface to create tasks, no coordination screen beyond the API, and no live notification: the in-app inbox says so explicitly. Nothing is deployed and no provider account is verified.
 
 ## Deterministic checks
 
@@ -54,14 +56,15 @@ node --check public/board.mjs && node --check public/board-state.mjs && node --t
 
 The five board tests cover Spanish document/navigation, initial breakpoint behavior, team visibility versus assignment filtering, accepted/rejected status changes with unchanged rejected state, and notice targeting. They exercise the exported model and inspect the document; they do not replace browser verification.
 
-The access tests need Node.js v25 with built-in `node:sqlite` (experimental) and no network access:
+The access and task tests need Node.js v25 with built-in `node:sqlite` (experimental) and no network access:
 
 ```sh
 node --test tests/access.test.mjs
+node --test tests/tareas.test.mjs
 node --test tests/*.test.mjs && node --check public/acceso.mjs && git diff --check
 ```
 
-They call the Pages handlers with `Request`/`Response`, run the real migration and parameterized SQL against the in-memory SQLite adapter (ordered transactional batches) and mock outbound `fetch`. They cover neutral responses for known and unknown addresses, origin rejection, link delivery without exposing the token, the resend cooldown, single-use redemption including a parallel attempt, expiry, cookie flags, membership isolation, membership revocation and logout. This does not emulate the full Cloudflare runtime, real email delivery or browser cookie enforcement.
+They call the Pages handlers with `Request`/`Response`, run the real migrations and parameterized SQL against the in-memory SQLite adapter (ordered transactional batches) and mock outbound `fetch`. The access tests cover neutral responses for known and unknown addresses, origin rejection, link delivery without exposing the token, the resend cooldown, single-use redemption including a parallel attempt, expiry, cookie flags, membership isolation, membership revocation and logout. The task tests cover team-scoped reads, coordinator-only creation, rejection of a responsible member from another team, status updates limited to assigned tasks, rejection of other fields for members, reassignment by coordination, invalid values and tasks that belong to another team. This does not emulate the full Cloudflare runtime, real email delivery or browser cookie enforcement.
 
 ## Access service (invitation by email link)
 
@@ -99,6 +102,10 @@ VALUES ('usr-valentina', 'eq-operaciones', 'coordinador', '2026-10-01T09:00:00.0
 
 Roles are `coordinador` or `integrante`; membership is many-to-many. Removing a membership row revokes access to that team immediately, including for existing sessions. A member without any team membership cannot request a link.
 
+### Tasks
+
+Each task belongs to one team and has one responsible member of that team, with `estado` (`pendiente`, `en curso`, `en revision`, `completada`, `cancelada`) and `prioridad` (`baja`, `media`, `alta`). The board reads and writes them through the API; the client never decides what a member may change. There is no interface to create or reassign tasks yet, and concurrent edits are resolved by the last write.
+
 ### Endpoints
 
 | Endpoint | Behaviour |
@@ -108,6 +115,9 @@ Roles are `coordinador` or `integrante`; membership is many-to-many. Removing a 
 | `POST /api/acceso/salir` | Revokes the presented session and expires the cookie. |
 | `GET /api/equipos` | The teams of the signed-in member only. **401** without a valid session. |
 | `GET /api/equipos/:equipo` | One team of the member. **401** without a session, **404** for a team the member does not belong to. |
+| `GET /api/equipos/:equipo/tareas` | The tasks of that team, for any member. |
+| `POST /api/equipos/:equipo/tareas` | Creates a task. Coordination only; the responsible member must belong to the same team. |
+| `PATCH /api/equipos/:equipo/tareas/:tarea` | Updates a task. Coordination may change any field; a member may only change the `estado` of a task assigned to them. |
 
 ### Security decisions
 

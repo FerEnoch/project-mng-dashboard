@@ -1,15 +1,64 @@
 import { BREAKPOINT, createBoard, formatDate, navigation, statuses } from './board-state.mjs';
+import { createApiBoard, loadSession } from './board-api.mjs';
 
 const mobile = window.matchMedia(`(max-width: ${BREAKPOINT}px)`);
-const board = createBoard(window.innerWidth);
 const $ = id => document.getElementById(id);
 const escape = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
+
+let session = null;
+try {
+  session = await loadSession();
+} catch {
+  session = null;
+}
+let board;
+if (session) {
+  const equipo = session.equipos[0];
+  board = await createApiBoard(window.innerWidth, { equipo, member: { id: session.id, name: session.nombre } });
+} else {
+  board = createBoard(window.innerWidth);
+}
+const demo = !board.isLive;
+
+function applySessionChrome() {
+  if (demo) return;
+  const state = board.snapshot();
+  $('workspace-org').textContent = 'Tablero';
+  $('workspace-team').textContent = state.team.name;
+  $('profile-name').textContent = state.me.name || 'Integrante';
+  $('profile-role').textContent = 'Integrante del equipo';
+  $('board-note').innerHTML = '<strong>Datos reales de tu equipo.</strong> Las tareas y los cambios se guardan en el servidor y sólo los integrantes de tu equipo los ven.';
+  const select = $('team-select');
+  if (session && session.equipos.length > 1) {
+    select.hidden = false;
+    select.replaceChildren(...session.equipos.map((team) => {
+      const option = document.createElement('option');
+      option.value = team.id;
+      option.textContent = team.nombre;
+      option.selected = team.id === state.team.id;
+      return option;
+    }));
+  } else {
+    select.hidden = true;
+  }
+}
+
+$('team-select').addEventListener('change', async (event) => {
+  const equipo = session?.equipos.find((team) => team.id === event.target.value);
+  if (!equipo) return;
+  board = await createApiBoard(window.innerWidth, { equipo, member: { id: session.id, name: session.nombre } });
+  $('feedback').textContent = '';
+  applySessionChrome();
+  render();
+});
 const badge = task => `<span class="status ${task.status === 'En curso' ? 'progress' : ''}">${escape(task.status)}</span>`;
 const isOwn = task => task.ownerId === board.snapshot().me.id;
 const owner = task => `${escape(task.owner)}${isOwn(task) ? ' <span class="you">Vos</span>' : ''}`;
-const due = task => `<time datetime="${escape(task.due)}">${escape(formatDate(task.due))}</time>`;
+const due = task => task.due
+  ? `<time datetime="${escape(task.due)}">${escape(formatDate(task.due))}</time>`
+  : '<span class="small">Sin fecha</span>';
 const focus = id => $(id)?.focus();
 
 function detailContent(task, inline = false) {
@@ -18,13 +67,13 @@ function detailContent(task, inline = false) {
     : `<dl class="facts"><dt>Responsable</dt><dd class="person"><span class="avatar" aria-hidden="true">${escape(task.initials)}</span><span>${owner(task)}</span></dd><dt>Estado</dt><dd>${badge(task)}</dd><dt>Prioridad</dt><dd>${escape(task.priority)}</dd><dt>Vencimiento</dt><dd>${due(task)}</dd></dl>`;
   const permission = isOwn(task)
     ? `<form data-update="${task.id}">
-        <div class="notice owned"><strong>Esta tarea está a tu cargo</strong><p>Podés actualizar su estado en esta demo.</p></div>
+        <div class="notice owned"><strong>Esta tarea está a tu cargo</strong><p>Podés actualizar su estado${demo ? ' en esta demo' : ''}.</p></div>
         <label for="status-${task.id}">Actualizar tu estado</label>
         <select id="status-${task.id}" name="status">${statuses.map(status => `<option${task.status === status ? ' selected' : ''}>${escape(status)}</option>`).join('')}</select>
-        <button class="primary apply-status" type="submit">Aplicar cambio de ejemplo</button>
+        <button class="primary apply-status" type="submit">${demo ? 'Aplicar cambio de ejemplo' : 'Aplicar cambio'}</button>
       </form>`
-    : `<div class="notice" data-read-only><strong>Visible para vos · Solo lectura</strong><p>Esta tarea está asignada a ${escape(task.owner)}. Podés consultar todo el tablero de tu equipo, pero en esta demo solo podés actualizar tus tareas.</p></div>`;
-  return `<p class="description">${escape(task.description)}</p>${facts}${permission}<p class="local-note">Demo local: los cambios se reinician al recargar.</p>`;
+    : `<div class="notice" data-read-only><strong>Visible para vos · Solo lectura</strong><p>Esta tarea está asignada a ${escape(task.owner)}. Podés consultar todo el tablero de tu equipo, pero${demo ? ' en esta demo' : ''} solo podés actualizar ${demo ? 'tus tareas' : 'las tareas que tenés asignadas'}.</p></div>`;
+  return `<p class="description">${escape(task.description)}</p>${facts}${permission}${demo ? '<p class="local-note">Demo local: los cambios se reinician al recargar.</p>' : ''}`;
 }
 
 function renderTable(tasks, selectedId) {
@@ -52,6 +101,15 @@ function renderCards(tasks, selectedId) {
 }
 
 function renderInbox(state) {
+  if (!state.notice) {
+    $('inbox-view').innerHTML = `<article class="inbox-card">
+      <p class="eyebrow">Avisos</p>
+      <h2>Todavía no tenés avisos.</h2>
+      <p>Cuando te asignen una tarea, vas a ver el aviso acá y también te llega un email.</p>
+      <p class="local-note">Las notificaciones en vivo todavía no están activadas.</p>
+    </article>`;
+    return;
+  }
   const task = state.tasks.find(task => task.id === state.notice.taskId);
   $('inbox-view').innerHTML = `<article class="inbox-card">
     <p class="eyebrow">Asignación de ejemplo · ${escape(formatDate(state.notice.date))}</p>
@@ -70,7 +128,7 @@ function render() {
   document.body.dataset.view = state.view;
   document.body.dataset.layout = mobile.matches ? 'mobile' : 'desktop';
   $('page-title').textContent = navigation[state.view];
-  $('eyebrow').textContent = state.view === 'team' ? 'Operaciones de clientes · Tu equipo' : `Valentina Ruiz · ${inbox ? 'Avisos de asignación' : 'Tus asignaciones'}`;
+  $('eyebrow').textContent = state.view === 'team' ? `${state.team.name} · Tu equipo` : `${state.me.name} · ${inbox ? 'Avisos de asignación' : 'Tus asignaciones'}`;
   $('subtitle').textContent = {
     team: 'Todo el equipo a la vista. Cada tarea, con su responsable.',
     my: 'Tus próximos pasos, sin distracciones.',
@@ -83,7 +141,7 @@ function render() {
   $('board-view').hidden = inbox;
   $('inbox-view').hidden = !inbox;
   if (inbox) { renderInbox(state); return; }
-  $('notice-link').hidden = state.view !== 'my';
+  $('notice-link').hidden = state.view !== 'my' || !state.notice;
   $('list-title').textContent = state.view === 'my' ? 'Asignadas a vos' : 'Tareas del equipo';
   const tasks = board.visibleTasks();
   $('count').textContent = `${tasks.length} tareas · ${state.view === 'my' ? 'asignadas a vos' : 'equipo actual'}`;
@@ -115,11 +173,11 @@ $('board-view').addEventListener('click', event => {
   render();
   focus(mobile.matches ? `toggle-${id}` : 'detail-title');
 });
-$('board-view').addEventListener('submit', event => {
+$('board-view').addEventListener('submit', async event => {
   const form = event.target.closest('[data-update]');
   if (!form) return;
   event.preventDefault();
-  const result = board.updateStatus(form.dataset.update, form.elements.status.value);
+  const result = await board.updateStatus(form.dataset.update, form.elements.status.value);
   if (result.ok) render();
   $('feedback').textContent = result.message;
   focus(`status-${form.dataset.update}`);
@@ -145,4 +203,5 @@ mobile.addEventListener('change', () => {
   if (activeId && $(activeId)) focus(activeId);
   else if (wasInDetail) focus('page-title');
 });
+applySessionChrome();
 render();

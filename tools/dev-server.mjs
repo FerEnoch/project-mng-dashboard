@@ -17,9 +17,12 @@ import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
 import { listarEquipos, verEquipo } from '../functions/_shared/equipos.mjs';
+import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', import.meta.url), 'utf8');
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql']
+  .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'))
+  .join('\n');
 const PORT = Number(process.env.PORT || 8788);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
@@ -42,6 +45,10 @@ db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) 
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-valentina','eq-operaciones','coordinador','${now}')`);
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-valentina','eq-rrhh','integrante','${now}')`);
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-otro','eq-privado','coordinador','${now}')`);
+db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-001','eq-operaciones','Revisar el presupuesto de imprenta','Comparar la versión revisada con las 250 unidades acordadas.','en curso','alta','usr-valentina','usr-valentina','2026-10-15','${now}','${now}')`);
+db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-002','eq-operaciones','Revisar los textos del kit de bienvenida','Revisar el tono y los datos de contacto antes de imprimir.','pendiente','media','usr-valentina','usr-valentina','2026-10-20','${now}','${now}')`);
+db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-003','eq-operaciones','Confirmar la sala de reuniones','Llamar al local y confirmar la reserva.','pendiente','baja','usr-valentina','usr-valentina',NULL,'${now}','${now}')`);
+db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-101','eq-rrhh','Actualizar el registro de Novelas y contrataciones','','pendiente','media','usr-valentina','usr-valentina',NULL,'${now}','${now}')`);
 
 const env = {
   DB: db,
@@ -69,6 +76,13 @@ function matchRoute(method, pathname) {
   if (method === 'POST' && pathname === '/api/acceso/confirmar') return { handler: confirmar, params: {} };
   if (method === 'POST' && pathname === '/api/acceso/salir') return { handler: salir, params: {} };
   if (method === 'GET' && pathname === '/api/equipos') return { handler: listarEquipos, params: {} };
+  const tasks = pathname.match(/^\/api\/equipos\/([^/]+)\/tareas(?:\/([^/]+))?$/);
+  if (tasks) {
+    const params = { equipo: decodeURIComponent(tasks[1]), tarea: tasks[2] ? decodeURIComponent(tasks[2]) : undefined };
+    if (method === 'GET' && !params.tarea) return { handler: listarTareas, params };
+    if (method === 'POST' && !params.tarea) return { handler: crearTarea, params };
+    if (method === 'PATCH' && params.tarea) return { handler: actualizarTarea, params };
+  }
   if (method === 'GET' && pathname.startsWith('/api/equipos/')) {
     return { handler: verEquipo, params: { equipo: decodeURIComponent(pathname.slice('/api/equipos/'.length)) } };
   }

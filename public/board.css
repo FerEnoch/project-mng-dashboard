@@ -29,6 +29,8 @@ h1, h2, h3 { font-weight: 650; }
 .mark { background: var(--accent); color: white; width: 31px; height: 31px; border-radius: 8px; display: grid; place-items: center; }
 .workspace { border-left: 1px solid var(--line); padding-left: 24px; margin-right: auto; font-size: 13px; color: var(--muted); }
 .workspace strong { color: var(--ink); }
+.team-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.team-switch select { min-height: 40px; padding: 8px 10px; border: 1px solid #92929f; border-radius: 7px; background: white; }
 .profile, .person { display: flex; align-items: center; gap: 9px; font-size: 13px; }
 .profile .small { display: block; }
 .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #eeedf3; color: #474451; font-size: 11px; font-weight: 750; flex-shrink: 0; }
