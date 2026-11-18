@@ -6,7 +6,10 @@ import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js
 import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
 
 const ACCESS_SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', import.meta.url), 'utf8');
-const TASK_SCHEMA = readFileSync(new URL('../migrations/0002_tareas.sql', import.meta.url), 'utf8');
+const TASK_SCHEMA = [
+  readFileSync(new URL('../migrations/0002_tareas.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('../migrations/0003_avisos.sql', import.meta.url), 'utf8')
+].join('\n');
 const ORIGIN = 'https://tablero.example';
 
 function seed() {

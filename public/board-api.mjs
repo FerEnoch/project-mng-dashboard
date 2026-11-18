@@ -53,6 +53,7 @@ export async function createApiBoard(width, { equipo, member }) {
     me: { id: member.id, name: member.name },
     team: { id: equipo.id, name: equipo.nombre },
     tasks: [],
+    notices: [],
     notice: null,
     view: desktop ? 'team' : 'my',
     selectedTaskId: null
@@ -71,6 +72,15 @@ export async function createApiBoard(width, { equipo, member }) {
         ? (visible().find((task) => task.ownerId !== state.me.id) ?? visible()[0])?.id ?? null
         : null;
     }
+    await loadNotices();
+  }
+
+  async function loadNotices() {
+    const response = await fetch('/api/avisos', { credentials: 'same-origin' });
+    if (!response.ok) return;
+    const payload = await response.json().catch(() => ({}));
+    state.notices = payload.avisos ?? [];
+    state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
   }
 
   await load();
@@ -92,6 +102,22 @@ export async function createApiBoard(width, { equipo, member }) {
       return true;
     },
     openAssignment() {},
+    async openNotice(noticeId) {
+      const target = state.notices.find((notice) => notice.id === noticeId) ?? state.notices[0];
+      if (!target) return;
+      if (!target.leido) {
+        await fetch(`/api/avisos/${encodeURIComponent(target.id)}/leido`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({})
+        }).catch(() => undefined);
+        target.leido = true;
+        state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
+      }
+      state.view = 'my';
+      state.selectedTaskId = target.taskId;
+    },
     async updateStatus(id, status) {
       const task = teamTasks().find((item) => item.id === id);
       if (!task) return { ok: false, message: 'No se encontró la tarea en este equipo.' };

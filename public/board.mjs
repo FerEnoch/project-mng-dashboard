@@ -101,6 +101,34 @@ function renderCards(tasks, selectedId) {
 }
 
 function renderInbox(state) {
+  if (!demo) {
+    const notices = state.notices ?? [];
+    if (!notices.length) {
+      $('inbox-view').innerHTML = `<article class="inbox-card">
+        <p class="eyebrow">Avisos</p>
+        <h2>Todavía no tenés avisos.</h2>
+        <p>Cuando te asignen una tarea, vas a ver el aviso acá y también te llega un email.</p>
+        <p class="local-note">Los avisos son reales: se guardan en el servidor y sólo los ves vos.</p>
+      </article>`;
+      return;
+    }
+    const unread = notices.filter((notice) => !notice.leido).length;
+    $('inbox-view').innerHTML = `<article class="inbox-card">
+      <p class="eyebrow">Tus avisos</p>
+      <h2>${unread === 1 ? 'Tenés 1 aviso sin leer.' : `Tenés ${unread} avisos sin leer.`}</h2>
+      <div class="notice-list">
+        ${notices.map((notice) => `<div class="notice-item">
+          <div>
+            <strong>${escape(notice.titulo)}</strong>
+            <p class="small">${escape(notice.cuerpo)}</p>
+          </div>
+          <button type="button" data-notice-open="${escape(notice.id)}">Abrir tarea</button>
+        </div>`).join('')}
+      </div>
+      <p class="local-note">Cada aviso corresponde a una asignación de tu coordinación.</p>
+    </article>`;
+    return;
+  }
   if (!state.notice) {
     $('inbox-view').innerHTML = `<article class="inbox-card">
       <p class="eyebrow">Avisos</p>
@@ -142,6 +170,9 @@ function render() {
   $('inbox-view').hidden = !inbox;
   if (inbox) { renderInbox(state); return; }
   $('notice-link').hidden = state.view !== 'my' || !state.notice;
+  if (!demo && state.notice) {
+    $('notice-link').innerHTML = `<span><strong>Tenés una nueva asignación</strong><small>${escape(state.notice.cuerpo)}</small></span><span aria-hidden="true">↗</span>`;
+  }
   $('list-title').textContent = state.view === 'my' ? 'Asignadas a vos' : 'Tareas del equipo';
   const tasks = board.visibleTasks();
   $('count').textContent = `${tasks.length} tareas · ${state.view === 'my' ? 'asignadas a vos' : 'equipo actual'}`;
@@ -188,7 +219,15 @@ $('notice-link').addEventListener('click', () => {
   render();
   focus('page-title');
 });
-$('inbox-view').addEventListener('click', event => {
+$('inbox-view').addEventListener('click', async event => {
+  const opener = event.target.closest('[data-notice-open]');
+  if (opener) {
+    await board.openNotice(opener.dataset.noticeOpen);
+    $('feedback').textContent = '';
+    render();
+    focus('page-title');
+    return;
+  }
   if (!event.target.closest('#open-assignment')) return;
   board.openAssignment();
   $('feedback').textContent = '';

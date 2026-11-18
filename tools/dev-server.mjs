@@ -18,9 +18,10 @@ import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
 import { listarEquipos, verEquipo } from '../functions/_shared/equipos.mjs';
 import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+import { listarAvisos, marcarAvisoLeido } from '../functions/_shared/avisos.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const SCHEMA = ['0001_access.sql', '0002_tareas.sql']
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql']
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'))
   .join('\n');
 const PORT = Number(process.env.PORT || 8788);
@@ -41,8 +42,10 @@ db.exec(`INSERT INTO teams (id,name,created_at) VALUES ('eq-operaciones','Operac
 db.exec(`INSERT INTO teams (id,name,created_at) VALUES ('eq-rrhh','Recursos humanos','${now}')`);
 db.exec(`INSERT INTO teams (id,name,created_at) VALUES ('eq-privado','Equipo de otra organización','${now}')`);
 db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-valentina','valentina.ruiz@ejemplo.com','Valentina Ruiz',1,'${now}')`);
+db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-integrante','integrante@ejemplo.com','Integrante Norte',1,'${now}')`);
 db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-otro','otro@ejemplo.com','Otro Integrante',1,'${now}')`);
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-valentina','eq-operaciones','coordinador','${now}')`);
+db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-integrante','eq-operaciones','integrante','${now}')`);
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-valentina','eq-rrhh','integrante','${now}')`);
 db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-otro','eq-privado','coordinador','${now}')`);
 db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-001','eq-operaciones','Revisar el presupuesto de imprenta','Comparar la versión revisada con las 250 unidades acordadas.','en curso','alta','usr-valentina','usr-valentina','2026-10-15','${now}','${now}')`);
@@ -61,8 +64,13 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   if (String(input).startsWith('https://api.resend.com/emails')) {
     const payload = JSON.parse(init.body);
-    const link = payload.text.match(/https?:\/\/\S+#token=[A-Za-z0-9_-]+/)?.[0] ?? '(enlace no encontrado)';
-    console.log(`\n[dev] Email simulado para ${payload.to[0]}:\n${link}\n`);
+    const accessLink = payload.text.match(/https?:\/\/\S+#token=[A-Za-z0-9_-]+/)?.[0];
+    const anyLink = payload.text.match(/https?:\/\/[^\s]+/)?.[0];
+    if (accessLink) {
+      console.log(`\n[dev] Email simulado para ${payload.to[0]}:\n${accessLink}\n`);
+    } else {
+      console.log(`\n[dev] Email simulado para ${payload.to[0]} | asunto: ${payload.subject}\n${anyLink ?? '(sin enlace)'}\n${payload.text.slice(0, 200)}\n`);
+    }
     return new Response(JSON.stringify({ id: 'dev_email' }), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -76,6 +84,9 @@ function matchRoute(method, pathname) {
   if (method === 'POST' && pathname === '/api/acceso/confirmar') return { handler: confirmar, params: {} };
   if (method === 'POST' && pathname === '/api/acceso/salir') return { handler: salir, params: {} };
   if (method === 'GET' && pathname === '/api/equipos') return { handler: listarEquipos, params: {} };
+  if (method === 'GET' && pathname === '/api/avisos') return { handler: listarAvisos, params: {} };
+  const leido = pathname.match(/^\/api\/avisos\/([^/]+)\/leido$/);
+  if (method === 'POST' && leido) return { handler: marcarAvisoLeido, params: { aviso: decodeURIComponent(leido[1]) } };
   const tasks = pathname.match(/^\/api\/equipos\/([^/]+)\/tareas(?:\/([^/]+))?$/);
   if (tasks) {
     const params = { equipo: decodeURIComponent(tasks[1]), tarea: tasks[2] ? decodeURIComponent(tasks[2]) : undefined };

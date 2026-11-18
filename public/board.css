@@ -145,3 +145,7 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.notice-list { margin-top: 14px; }
+.notice-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.notice-item:last-child { border-bottom: 0; }
+.notice-item strong { font-size: 14px; }

@@ -2,7 +2,9 @@
 // follow the agreed rules: coordination manages the board, and a member may
 // only change the status of a task assigned to them.
 
-import { json, readJson, readSession, findTeam, randomToken } from './access.mjs';
+import { json, readJson, readSession, findTeam, randomToken, appOrigin } from './access.mjs';
+import { crearAviso } from './avisos.mjs';
+import { mailConfigured, sendAssignmentNotice } from './mail.mjs';
 
 export const ESTADOS = ['pendiente', 'en curso', 'en revision', 'completada', 'cancelada'];
 export const PRIORIDADES = ['baja', 'media', 'alta'];
@@ -86,6 +88,27 @@ async function resolveAssignee(env, teamId, value) {
   return member ? member.id : undefined;
 }
 
+// The member that receives the task gets an in-app notice and, when a sender
+// is configured, an email. The email never blocks saving the task.
+async function notifyAssignee(env, { userId, actorId, teamId, teamName, task, waitUntil }) {
+  if (!userId || userId === actorId) return null;
+  const notice = await crearAviso(env, { userId, actorId, teamId, task });
+  if (!notice) return notice;
+  const member = await env.DB.prepare('SELECT email_normalized FROM users WHERE id = ?').bind(userId).first();
+  if (!member || !mailConfigured(env)) return notice;
+  const delivery = sendAssignmentNotice(env, {
+    to: member.email_normalized,
+    taskTitle: task.title,
+    taskId: task.id,
+    teamName,
+    link: `${appOrigin(env)}/`,
+    idempotencyKey: notice.id
+  });
+  if (typeof waitUntil === 'function') waitUntil(delivery.catch(() => undefined));
+  else await delivery.catch(() => undefined);
+  return notice;
+}
+
 export async function listarTareas({ request, env, params }) {
   const context = await requireTeam(request, env, params);
   if (context.failure) return context.failure;
@@ -93,7 +116,7 @@ export async function listarTareas({ request, env, params }) {
   return json({ ok: true, tareas: result.results.map(taskView) });
 }
 
-export async function crearTarea({ request, env, params }) {
+export async function crearTarea({ request, env, params, waitUntil }) {
   const context = await requireTeam(request, env, params);
   if (context.failure) return context.failure;
   if (!isCoordinator(context.team)) {
@@ -146,10 +169,18 @@ export async function crearTarea({ request, env, params }) {
     .run();
 
   const created = await env.DB.prepare(SELECT_TASK).bind(id, context.team.id).first();
+  await notifyAssignee(env, {
+    userId: assigneeId,
+    actorId: context.session.user_id,
+    teamId: context.team.id,
+    teamName: context.team.name,
+    task: { id: created.id, title: created.title },
+    waitUntil
+  });
   return json({ ok: true, tarea: taskView(created) }, 201);
 }
 
-export async function actualizarTarea({ request, env, params }) {
+export async function actualizarTarea({ request, env, params, waitUntil }) {
   const context = await requireTeam(request, env, params);
   if (context.failure) return context.failure;
 
@@ -205,5 +236,15 @@ export async function actualizarTarea({ request, env, params }) {
     .run();
 
   const updated = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
+  if ('responsable' in body && assigneeId && assigneeId !== current.assignee_id) {
+    await notifyAssignee(env, {
+      userId: assigneeId,
+      actorId: context.session.user_id,
+      teamId: context.team.id,
+      teamName: context.team.name,
+      task: { id: updated.id, title: updated.title },
+      waitUntil
+    });
+  }
   return json({ ok: true, tarea: taskView(updated) });
 }

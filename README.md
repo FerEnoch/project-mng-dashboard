@@ -61,10 +61,11 @@ The access and task tests need Node.js v25 with built-in `node:sqlite` (experime
 ```sh
 node --test tests/access.test.mjs
 node --test tests/tareas.test.mjs
+node --test tests/avisos.test.mjs
 node --test tests/*.test.mjs && node --check public/acceso.mjs && git diff --check
 ```
 
-They call the Pages handlers with `Request`/`Response`, run the real migrations and parameterized SQL against the in-memory SQLite adapter (ordered transactional batches) and mock outbound `fetch`. The access tests cover neutral responses for known and unknown addresses, origin rejection, link delivery without exposing the token, the resend cooldown, single-use redemption including a parallel attempt, expiry, cookie flags, membership isolation, membership revocation and logout. The task tests cover team-scoped reads, coordinator-only creation, rejection of a responsible member from another team, status updates limited to assigned tasks, rejection of other fields for members, reassignment by coordination, invalid values and tasks that belong to another team. This does not emulate the full Cloudflare runtime, real email delivery or browser cookie enforcement.
+They call the Pages handlers with `Request`/`Response`, run the real migrations and parameterized SQL against the in-memory SQLite adapter (ordered transactional batches) and mock outbound `fetch`. The access tests cover neutral responses for known and unknown addresses, origin rejection, link delivery without exposing the token, the resend cooldown, single-use redemption including a parallel attempt, expiry, cookie flags, membership isolation, membership revocation and logout. The task tests cover team-scoped reads, coordinator-only creation, rejection of a responsible member from another team, status updates limited to assigned tasks, rejection of other fields for members, reassignment by coordination, invalid values and tasks that belong to another team. The notice tests cover the notice and email on assignment, the notice on reassignment, per-member inbox isolation, marking as read and the anonymous case. This does not emulate the full Cloudflare runtime, real email delivery or browser cookie enforcement.
 
 ## Access service (invitation by email link)
 
@@ -74,7 +75,7 @@ Cloudflare Pages serves `public/` as the static output; `functions/` at the repo
 
 | Binding / variable | Purpose |
 | --- | --- |
-| `DB` | D1 database with `migrations/0001_access.sql` applied. |
+| `DB` | D1 database with `migrations/0001_access.sql`, `migrations/0002_tareas.sql` and `migrations/0003_avisos.sql` applied, in order. |
 | `APP_ORIGIN` | Exact canonical origin of the deployment, without a trailing slash. Requests from any other origin are rejected. |
 | `MAIL_FROM` | Configured sender, for example `Tablero <acceso@example.com>`. |
 | `RESEND_API_KEY` | Secret for the mail provider. Never commit it. |
@@ -117,7 +118,9 @@ Each task belongs to one team and has one responsible member of that team, with 
 | `GET /api/equipos/:equipo` | One team of the member. **401** without a session, **404** for a team the member does not belong to. |
 | `GET /api/equipos/:equipo/tareas` | The tasks of that team, for any member. |
 | `POST /api/equipos/:equipo/tareas` | Creates a task. Coordination only; the responsible member must belong to the same team. |
-| `PATCH /api/equipos/:equipo/tareas/:tarea` | Updates a task. Coordination may change any field; a member may only change the `estado` of a task assigned to them. |
+| `PATCH /api/equipos/:equipo/tareas/:tarea` | Updates a task. Coordination may change any field; a member may only change the `estado` of a task assigned to them. Reassigning to somebody else writes an in-app notice and sends them an email in the background. |
+| `GET /api/avisos` | The signed-in member's own notices, newest first. **401** without a session. |
+| `POST /api/avisos/:aviso/leido` | Marks one of the member's own notices as read. **404** for another member's notice. |
 
 ### Security decisions
 
@@ -128,6 +131,7 @@ Each task belongs to one team and has one responsible member of that team, with 
 - Issuance is a guarded `UPSERT` with a 60-second cooldown per recipient that survives redemption.
 - Redemption is one ordered D1 transaction: the challenge is consumed and the session is created together, so a link works exactly once even when two requests arrive together. It relies on `.meta.changes`, not on `RETURNING`.
 - Every response is `Cache-Control: no-store`, the errors are in Spanish and no token, link or provider detail is ever logged or returned.
+- Assignment emails run in `waitUntil` and never block saving the task. If the sender is not configured, the task and the in-app notice are still saved. The notice email only carries the team, the task title and a link to the board.
 
 **Before a real release:** add per-IP and edge abuse controls (the recipient cooldown alone is not enough), verify the sending domain and real Pages behaviour, define operator procedures for provisioning, revocation and retention, and schedule cleanup of expired sessions and challenges.
 
@@ -140,7 +144,7 @@ Useful selectors:
 - Desktop: `#tasks tbody tr` (six in team view); `#toggle-OPS-043`, `#detail [data-read-only]`, `#detail-title`.
 - Mobile: `.task-card` (two in My tasks, six in team view); `#toggle-OPS-041[aria-expanded]`, `#detail-OPS-041`.
 - Update: `#toggle-OPS-041`, `#status-OPS-041`, `form[data-update="OPS-041"] .apply-status`, `#feedback[role="status"]`.
-- Notice: `#notice-link`, `#inbox-view`, `#open-assignment`; target `#heading-OPS-042` on mobile or `#detail-title` on desktop, and selected task `#toggle-OPS-042`.
+- Notice: `#notice-link`, `#inbox-view`, `[data-notice-open]`; opening a notice marks it read and selects its task. In demo mode the inbox keeps the sample notice; signed in, it lists the member's real notices.
 - Access page: `#request-form`, `#email`, `#request-submit`, `#token-panel`, `#confirm-button`, `#session-panel`, `#team-list li`, `#sign-out`, `#feedback`.
 
 Check actual HTTP rendering at desktop and mobile widths (including 850/851), keyboard/focus behavior, live feedback, Spanish copy, long text and zoom reflow, absence of horizontal page overflow, and reload reset.
