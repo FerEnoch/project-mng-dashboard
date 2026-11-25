@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Norte · Confirmá tu email</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#8a6042;--tint:#f5ebe0;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere}h1,h2,p{margin:0}h1{font-size:30px;line-height:1.2;letter-spacing:-1px;font-weight:650;margin:8px 0 10px}h2{font-size:17px;font-weight:650;margin-bottom:4px}button,select{font:inherit;color:inherit}button,select{min-height:44px;max-width:100%;cursor:pointer;border:1px solid #92929f;border-radius:7px;background:white;padding:10px 14px;font-size:13px;font-weight:650}button:hover{background:var(--tint)}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover{background:#754b31}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:4px}[hidden]{display:none!important}
+.skip{position:absolute;top:8px;left:8px;z-index:1;min-height:44px;padding:12px;background:white;color:var(--accent);transform:translateY(-180%)}.skip:focus{transform:none}.top{background:white;border-bottom:1px solid var(--line)}.top-inner{max-width:1600px;margin:auto;display:flex;align-items:center;gap:24px;min-height:72px;padding:16px 40px}.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}.mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px;background:var(--accent);color:white}.context{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted)}.sample{margin-left:auto;padding:5px 9px;border-radius:4px;background:#eee2d5;color:#60442f;font-size:11px;font-weight:700;text-align:center}
+main{max-width:calc(640px + 388px + 20px + 40px + 40px);margin:auto;padding:40px}.heading{margin-bottom:22px}.eyebrow{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:750;color:var(--muted)}.muted,.small{color:var(--muted)}.small{font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 388px;gap:20px;align-items:start}.card{min-width:0;padding:24px;background:white;border:1px solid var(--line);border-radius:10px}.detail{border-top:3px solid var(--accent)}.detail h2,.state h2{font-size:24px;line-height:1.3;letter-spacing:-.6px;margin:8px 0 12px}.detail p:not(.eyebrow){font-size:14px;color:var(--muted)}.mail{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;background:var(--tint);color:var(--accent);margin-bottom:16px}.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:5px;background:var(--ground);color:var(--muted);padding:3px 7px}.tag.ok{background:var(--tint);color:#60442f;border-color:#dcc8b8}.notice{margin-top:16px;padding:16px;border-radius:7px;background:#f6f5f8;color:var(--ink);font-size:13px}.notice strong{display:block;margin-bottom:4px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.scenario{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.scenario label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}.scenario select{min-height:46px;width:100%;border-radius:6px}.status:not(:empty){margin-top:16px;padding:12px;border-radius:7px;background:var(--tint);color:#60442f;font-size:13px}.note{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1150px){.top-inner,main{padding-inline:24px}.layout{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:850px){.top-inner{padding-inline:20px;gap:12px;min-height:68px}.context{display:none}main{max-width:720px;padding:26px 20px 40px}h1{font-size:32px}.layout{grid-template-columns:minmax(0,1fr);gap:16px}.card{padding:18px}.actions .primary{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top"><div class="top-inner"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="context">Tablero de tareas / Confirmación</p><span class="sample">Prototipo · Simulación</span></div></header>
+<main id="contenido" tabindex="-1">
+<header class="heading"><p class="eyebrow">Alta por email · Paso 2 de 2</p><h1>Confirmá tu email</h1><p class="muted">El mismo paso sirve para crear un equipo o sumarte con una invitación.</p></header>
+<div class="layout">
+<section class="card state" id="estado" aria-label="Estado de confirmación">
+<div class="mail" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+<div id="espera"><span class="tag">Pendiente</span><h2 id="espera-titulo" tabindex="-1">Revisá tu email</h2><p class="muted">Si corresponde, te va a llegar un mensaje de Norte. Abrí el enlace para confirmar tu email.</p><div class="notice"><strong>¿No lo encontrás?</strong><p>Revisá la carpeta de correo no deseado o volvé al formulario para comprobar la dirección.</p></div><div class="actions"><button class="primary" id="abrir" type="button">Simular que abrís un enlace válido</button></div></div>
+<div id="vencido" hidden><span class="tag">Vencido</span><h2 id="vencido-titulo" tabindex="-1">Este enlace venció</h2><p class="muted">No se confirmó tu email. Pedí otro enlace y usá el más reciente para seguir.</p><div class="actions"><button class="primary" id="renovar" type="button">Pedir otro enlace</button></div></div>
+<div id="confirmado" hidden><span class="tag ok">Confirmado</span><h2 id="confirmado-titulo" tabindex="-1">Email confirmado en el ejemplo</h2><p class="muted">La verificación confirma que el email es tuyo. Por sí sola no te suma a un equipo existente.</p><div class="notice"><strong>El paso siguiente depende de cómo empezaste</strong><p>Si pediste crear un equipo, se crea tu equipo nuevo. Si tenés una invitación válida, el próximo paso es aceptarla.</p></div><div class="actions"><button class="primary" id="reiniciar" type="button">Volver a la revisión de email</button></div></div>
+<p class="status" id="respuesta" role="status"></p>
+</section>
+<aside class="card detail" aria-labelledby="prueba"><p class="eyebrow">Control de la maqueta</p><h2 id="prueba">Probá qué pasa con el enlace</h2><p>Al elegir un caso, cambia la tarjeta de confirmación.</p><div class="scenario"><label for="caso">Estado a mostrar</label><select id="caso" aria-controls="estado"><option value="espera">En espera</option><option value="vencido">Enlace vencido</option><option value="confirmado">Email confirmado</option></select><p class="sr-only" id="cambio" role="status"></p></div></aside>
+</div>
+<footer class="note">Vista propuesta para revisión. No abre tu correo ni verifica una dirección real.</footer>
+</main>
+<script>
+const porId = id => document.getElementById(id);
+function mostrar(estado, aviso = '', desdeSelector = false) {
+  for (const id of ['espera', 'vencido', 'confirmado']) porId(id).hidden = id !== estado;
+  porId('caso').value = estado;
+  const titulo = porId(`${estado}-titulo`);
+  porId('respuesta').textContent = aviso;
+  porId('cambio').textContent = desdeSelector ? 'Estado mostrado: ' + titulo.textContent : '';
+  if (!desdeSelector) titulo.focus();
+}
+porId('caso').addEventListener('change', event => mostrar(event.target.value, '', true));
+porId('abrir').addEventListener('click', () => mostrar('confirmado'));
+porId('renovar').addEventListener('click', () => mostrar('espera', 'Simulaste un pedido nuevo. Si corresponde, el enlace más reciente te dejaría continuar. No se envió ningún email.'));
+porId('reiniciar').addEventListener('click', () => mostrar('espera'));
+</script>
+</body>
+</html>

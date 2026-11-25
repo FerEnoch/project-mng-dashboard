@@ -1,0 +1,27 @@
+{
+  "title": "Northline · Team task board",
+  "brief": "A standalone task-board exploration for a fictional private team. Compare a coordinator's cell-based overview, a member's team grid with contextual detail, and a mobile-first personal workspace. Sample interactions are local and reset on reload; team isolation, email delivery and authentication are not implemented.",
+  "artboards": [
+    {
+      "file": "01-grid-first.html",
+      "title": "01 · The working grid",
+      "tradeoff": "Aligned cells make a coordinator's whole-team review fast. Search, status filtering and a task dialog keep the surface direct, but opening detail interrupts side-by-side comparison.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-grid-and-detail.html",
+      "title": "02 · Context beside the work",
+      "tradeoff": "A persistent detail pane explains a teammate's read-only task and lets members update their own status without losing the grid. It trades space for context, leaving fewer columns visible at once.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-mobile-my-tasks.html",
+      "title": "03 · A personal starting point",
+      "tradeoff": "Owned tasks, large targets and a three-destination navigation put quick updates first. The full team remains one tap away, but stacked rows trade spreadsheet-style comparison for comfortable reading.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

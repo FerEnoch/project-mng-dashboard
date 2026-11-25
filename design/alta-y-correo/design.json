@@ -1,0 +1,48 @@
+{
+  "title": "Norte · Alta y correo",
+  "brief": "Propuesta en tonos marrones cálidos para revisar el alta por email de coordinación e integrantes, la gestión de invitaciones y el remitente compartido por invitaciones y avisos del equipo. Las seis pantallas forman un recorrido; no son alternativas y no modifican el producto.",
+  "artboards": [
+    {
+      "file": "01-elegi-como-entrar.html",
+      "title": "Elegí cómo entrar",
+      "tradeoff": "Separa crear un equipo, sumarse por invitación e iniciar sesión; agrega una decisión antes de pedir el email.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-crea-tu-equipo.html",
+      "title": "Creá tu equipo",
+      "tradeoff": "Concentra el alta en un formulario y deja el alcance del rol como nota al pie; el equipo recién se crea al confirmar el email.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-sumate-a-tu-equipo.html",
+      "title": "Sumate a tu equipo",
+      "tradeoff": "No revela el equipo antes de verificar el email y validar la invitación; quien no la tenga tiene que pedírsela a coordinación.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-confirma-tu-email.html",
+      "title": "Confirmá tu email",
+      "tradeoff": "Comparte los estados de espera, vencimiento y confirmación entre ambas altas; cada una retoma su propio recorrido después.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-integrantes.html",
+      "title": "Integrantes e invitaciones",
+      "tradeoff": "Distingue quién ya tiene acceso de quién todavía no aceptó; no ofrece aprobar solicitudes de personas no invitadas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-remitente-del-equipo.html",
+      "title": "Remitente del equipo",
+      "tradeoff": "Usa un solo remitente para las invitaciones y los avisos del equipo; si no se puede usar el email propuesto, se conserva el remitente verificado de Norte.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

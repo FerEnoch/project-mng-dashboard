@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Norte · Integrantes e invitaciones</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#8a6042;--tint:#f5ebe0;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere}h1,h2,p{margin:0}h1{font-size:30px;line-height:1.2;letter-spacing:-1px;font-weight:650;margin:8px 0 10px}h2{font-size:17px;font-weight:650;margin-bottom:4px}button,input{font:inherit;color:inherit}button{min-height:44px;max-width:100%;cursor:pointer;border:1px solid #92929f;border-radius:7px;background:white;padding:10px 14px;font-size:13px;font-weight:650}button:hover{background:var(--tint)}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover{background:#754b31}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:4px}[hidden]{display:none!important}
+.skip{position:absolute;top:8px;left:8px;z-index:1;min-height:44px;padding:12px;background:white;color:var(--accent);transform:translateY(-180%)}.skip:focus{transform:none}.top{background:white;border-bottom:1px solid var(--line)}.top-inner{max-width:1600px;margin:auto;display:flex;align-items:center;gap:24px;min-height:72px;padding:16px 40px}.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}.mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px;background:var(--accent);color:white}.context{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted)}.sample{margin-left:auto;padding:5px 9px;border-radius:4px;background:#eee2d5;color:#60442f;font-size:11px;font-weight:700;text-align:center}
+main{max-width:calc(640px + 388px + 20px + 40px + 40px);margin:auto;padding:40px}.heading{margin-bottom:22px}.eyebrow{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:750;color:var(--muted)}.muted,.small{color:var(--muted)}.small{font-size:13px}.layout{display:grid;grid-template-columns:388px minmax(0,1fr);gap:20px;align-items:start}.card{min-width:0;padding:24px;background:white;border:1px solid var(--line);border-radius:10px}.detail{border-top:3px solid var(--accent)}.field{margin-top:16px}.field label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}.field input{width:100%;min-height:44px;padding:10px 12px;background:white;border:1px solid #92929f;border-radius:7px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.status:not(:empty){margin-top:16px;background:var(--tint);color:#60442f;padding:12px;border-radius:7px;font-size:13px}.notice{margin-top:16px;border-radius:7px;padding:16px;background:#f6f5f8;font-size:13px}.notice strong{display:block;margin-bottom:4px}.roster{padding:0}.group{padding:20px 24px}.group+.group{border-top:1px solid var(--line)}.group ul{margin:12px 0 0;padding:0;list-style:none}.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0;padding-bottom:4px}.avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ground);color:var(--muted);font-size:11px;font-weight:750}.address{font-size:14px;font-weight:650}.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:5px;background:var(--ground);color:var(--muted);padding:3px 7px;justify-self:start}.tag.ok{background:var(--tint);color:#60442f;border-color:#dcc8b8}.note{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+@media(max-width:1150px){.top-inner,main{padding-inline:24px}.layout{grid-template-columns:340px minmax(0,1fr)}}
+@media(max-width:850px){.top-inner{padding-inline:20px;gap:12px;min-height:68px}.context{display:none}main{max-width:720px;padding:26px 20px 40px}h1{font-size:32px}.layout{grid-template-columns:minmax(0,1fr);gap:16px}.detail,.group{padding:18px}.actions .primary{width:100%}.row{grid-template-columns:auto minmax(0,1fr);gap:4px 10px}.avatar{grid-row:span 2;align-self:start}.tag{grid-column:2}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top"><div class="top-inner"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="context">Tablero de tareas / Coordinación</p><span class="sample">Prototipo · Simulación</span></div></header>
+<main id="contenido" tabindex="-1">
+<header class="heading"><p class="eyebrow">Brújula Operaciones · Coordinación</p><h1>Integrantes e invitaciones</h1><p class="muted">Invitá por email y revisá quiénes ya tienen acceso al equipo.</p></header>
+<div class="layout">
+<section class="card detail" aria-labelledby="invitar">
+<h2 id="invitar">Invitar a una persona</h2><p class="small">La invitación es para sumarse como integrante de Brújula Operaciones. Usa el mismo remitente que los avisos del equipo. Si no está disponible, se usa el remitente verificado de Norte.</p>
+<form id="invitacion" autocomplete="off">
+<div class="field"><label for="email">Email de la persona</label><input id="email" type="email" required value="produccion@example.net"></div>
+<div class="actions"><button class="primary" type="submit">Invitar por email</button></div>
+</form>
+<p class="status" id="respuesta" role="status"></p>
+<div class="notice"><strong>Pendiente no significa acceso</strong><p>La persona tiene que verificar el mismo email y aceptar la invitación antes de aparecer como integrante activa.</p></div>
+</section>
+<div class="card roster">
+<section class="group" aria-labelledby="activos-titulo"><h2 id="activos-titulo">Personas activas <span class="small">· 2</span></h2><p class="small">Ya tienen acceso al equipo.</p>
+<ul id="activos">
+<li class="row"><span class="avatar" aria-hidden="true">CO</span><div><p class="address">coordinacion@brujula.example</p><p class="small">Coordinación · Vos</p></div><span class="tag ok">Activa</span></li>
+<li class="row"><span class="avatar" aria-hidden="true">LO</span><div><p class="address">logistica@brujula.example</p><p class="small">Integrante</p></div><span class="tag ok">Activa</span></li>
+</ul></section>
+<section class="group" aria-labelledby="pendientes-titulo"><h2 id="pendientes-titulo">Invitaciones pendientes <span class="small">· <span id="cantidad">1</span></span></h2><p class="small">Todavía no habilitan el acceso.</p>
+<ul id="pendientes">
+<li class="row"><span class="avatar" aria-hidden="true">OP</span><div><p class="address">operaciones@example.net</p><p class="small">Invitada como integrante</p></div><span class="tag">Pendiente</span></li>
+</ul></section>
+</div>
+</div>
+<footer class="note">Vista propuesta para revisión. Las invitaciones de ejemplo no se envían y los cambios se pierden al recargar.</footer>
+</main>
+<template id="fila"><li class="row"><span class="avatar" aria-hidden="true"></span><div><p class="address"></p><p class="small">Invitada como integrante</p></div><span class="tag">Pendiente</span></li></template>
+<script>
+const porId = id => document.getElementById(id);
+function contieneCorreo(lista, correo) {
+  return Array.from(lista.querySelectorAll('.address')).some(fila => fila.textContent.toLowerCase() === correo.toLowerCase());
+}
+porId('invitacion').addEventListener('submit', event => {
+  event.preventDefault();
+  const email = porId('email').value.trim();
+  const aviso = porId('respuesta');
+  const pendientes = porId('pendientes');
+  if (contieneCorreo(porId('activos'), email)) {
+    aviso.textContent = 'Ese email ya tiene acceso al equipo. No se agregó ninguna invitación.';
+    return;
+  }
+  if (contieneCorreo(pendientes, email)) {
+    aviso.textContent = 'Ya hay una invitación pendiente para ese email. No se agregó otra.';
+    return;
+  }
+  const fila = porId('fila').content.cloneNode(true);
+  fila.querySelector('.avatar').textContent = email.split('@')[0].slice(0, 2).toUpperCase();
+  fila.querySelector('.address').textContent = email;
+  pendientes.append(fila);
+  porId('cantidad').textContent = pendientes.children.length;
+  aviso.textContent = 'Se agregó una invitación pendiente de ejemplo para ' + email + '. No se envió ningún correo.';
+});
+</script>
+</body>
+</html>

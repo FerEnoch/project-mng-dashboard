@@ -1,0 +1,33 @@
+{
+  "arrangement": "grid",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-elegi-como-entrar.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "02-crea-tu-equipo.html": {
+      "x": 3040,
+      "y": 0
+    },
+    "03-sumate-a-tu-equipo.html": {
+      "x": 0,
+      "y": 1351
+    },
+    "04-confirma-tu-email.html": {
+      "x": 1520,
+      "y": 1351
+    },
+    "05-integrantes.html": {
+      "x": 3040,
+      "y": 1351
+    },
+    "06-remitente-del-equipo.html": {
+      "x": 0,
+      "y": 2381
+    }
+  }
+}

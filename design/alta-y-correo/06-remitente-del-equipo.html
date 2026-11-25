@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Norte · Remitente del equipo</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#8a6042;--tint:#f5ebe0;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere}h1,h2,p,dl,dd{margin:0}h1{font-size:30px;line-height:1.2;letter-spacing:-1px;font-weight:650;margin:8px 0 10px}h2{font-size:17px;font-weight:650;margin-bottom:4px}button,input,select{font:inherit;color:inherit}button,select{min-height:44px;max-width:100%;cursor:pointer;border:1px solid #92929f;border-radius:7px;background:white;padding:10px 14px;font-size:13px;font-weight:650}button:hover{background:var(--tint)}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover{background:#754b31}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:8px;left:8px;z-index:1;min-height:44px;padding:12px;background:white;color:var(--accent);transform:translateY(-180%)}.skip:focus{transform:none}.top{background:white;border-bottom:1px solid var(--line)}.top-inner{max-width:1600px;margin:auto;display:flex;align-items:center;gap:24px;min-height:72px;padding:16px 40px}.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}.mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px;background:var(--accent);color:white}.context{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted)}.sample{margin-left:auto;padding:5px 9px;border-radius:4px;background:#eee2d5;color:#60442f;font-size:11px;font-weight:700;text-align:center}
+main{max-width:calc(640px + 388px + 20px + 40px + 40px);margin:auto;padding:40px}.heading{margin-bottom:22px}.eyebrow{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:750;color:var(--muted)}.muted,.small{color:var(--muted)}.small{font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 388px;gap:20px;align-items:start}.card{min-width:0;padding:24px;background:white;border:1px solid var(--line);border-radius:10px}.detail{border-top:3px solid var(--accent)}.detail h2{font-size:24px;line-height:1.3;letter-spacing:-.6px;margin:8px 0 12px}.field{margin-top:16px}.field label,.scenario label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}.field input{width:100%;min-height:44px;padding:10px 12px;background:white;border:1px solid #92929f;border-radius:7px}.field p{margin-top:6px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.status:not(:empty){margin-top:16px;background:var(--tint);color:#60442f;padding:12px;border-radius:7px;font-size:13px}.rule{margin-top:16px;padding:16px;border-radius:7px;background:#f6f5f8;font-size:13px}.rule strong{display:block;margin-bottom:4px}.scenario{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.scenario select{width:100%;min-height:46px;padding:10px;border-radius:6px}.scenario .small{margin-top:6px}.info{display:grid;gap:12px}.info div{padding-bottom:12px;border-bottom:1px solid var(--line)}.info div:last-child{border-bottom:0;padding-bottom:0}.info dt{color:var(--muted);font-size:13px;margin-bottom:4px}.info dd{font-weight:650}.tag{display:inline-block;font-size:11px;border:1px solid #dcc8b8;border-radius:5px;background:var(--tint);color:#60442f;padding:3px 7px;margin-top:6px}.note{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+@media(max-width:1150px){.top-inner,main{padding-inline:24px}.layout{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:850px){.top-inner{padding-inline:20px;gap:12px;min-height:68px}.context{display:none}main{max-width:720px;padding:26px 20px 40px}h1{font-size:32px}.layout{grid-template-columns:minmax(0,1fr);gap:16px}.card{padding:18px}.actions .primary{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top"><div class="top-inner"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="context">Tablero de tareas / Configuración</p><span class="sample">Prototipo · Simulación</span></div></header>
+<main id="contenido" tabindex="-1">
+<header class="heading"><p class="eyebrow">Brújula Operaciones · Coordinación</p><h1>Remitente del equipo</h1><p class="muted">Elegí qué dirección aparece en el campo «De» de las invitaciones y los avisos del equipo.</p></header>
+<div class="layout">
+<section class="card" aria-labelledby="proponer">
+<h2 id="proponer">Proponer una dirección</h2><p class="small">Como persona coordinadora, podés proponer tu propio email.</p>
+<form id="remitente" autocomplete="off">
+<div class="field"><label for="email">Email propuesto para el remitente</label><input id="email" type="email" required value="coordinacion@brujula.example" aria-describedby="regla"></div>
+<div class="rule" id="regla"><strong>Proponer una dirección no la activa</strong><p>Para usarla como remitente real, el proveedor tiene que permitir el envío desde un dominio verificado y vos tenés que estar autorizado a usar esa dirección. Si no, se sigue usando el remitente verificado de Norte. Esta configuración no cambia el remitente de los enlaces para confirmar el alta de un equipo nuevo o iniciar sesión.</p></div>
+<div class="scenario"><label for="caso">Caso a simular al guardar</label><select id="caso" aria-describedby="caso-ayuda"><option value="sin-dominio">Dominio sin verificar</option><option value="sin-permiso">Dominio verificado, sin autorización</option><option value="autorizado">Dominio verificado y dirección autorizada</option></select><p class="small" id="caso-ayuda">Para probar la activación usá <strong>coordinacion@brujula.example</strong> con el último caso. Es la dirección autorizada del ejemplo.</p></div>
+<div class="actions"><button class="primary" type="submit">Simular guardado</button></div>
+</form>
+<p class="status" id="respuesta" role="status"></p>
+</section>
+<aside class="card detail" aria-labelledby="resultado"><p class="eyebrow">Resultado de la simulación</p><h2 id="resultado">Qué dirección se usaría</h2>
+<dl class="info"><div><dt>Remitente activo</dt><dd id="activo">avisos@norte.example</dd><dd><span class="tag" id="estado">Predeterminado verificado</span></dd></div><div><dt>Remitente de respaldo</dt><dd id="respaldo">avisos@norte.example</dd></div></dl>
+</aside>
+</div>
+<footer class="note">Vista propuesta para revisión. No comprueba permisos reales, no guarda cambios ni envía correos.</footer>
+</main>
+<script>
+const porId = id => document.getElementById(id);
+const autorizado = 'coordinacion@brujula.example';
+const respaldo = porId('respaldo').textContent;
+porId('remitente').addEventListener('submit', event => {
+  event.preventDefault();
+  const email = porId('email').value.trim();
+  const caso = porId('caso').value;
+  const seActiva = caso === 'autorizado' && email.toLowerCase() === autorizado;
+  porId('activo').textContent = seActiva ? autorizado : respaldo;
+  porId('estado').textContent = seActiva ? 'Remitente autorizado' : 'Predeterminado verificado';
+  const razon = caso === 'sin-dominio'
+    ? 'El proveedor todavía no permite enviar desde ese dominio.'
+    : 'Tu usuario no está autorizado para usar esa dirección.';
+  porId('respuesta').textContent = seActiva
+    ? 'En esta simulación se usaría ' + autorizado + ' como remitente del equipo.'
+    : 'La dirección no se activaría. ' + razon + ' Se sigue usando ' + respaldo + '.';
+});
+</script>
+</body>
+</html>
