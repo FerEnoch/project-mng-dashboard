@@ -4,11 +4,14 @@ import { readFileSync } from 'node:fs';
 import { createTestD1 } from '../tools/sqlite-d1.mjs';
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+import { listarAvisos, marcarAvisoLeido } from '../functions/_shared/avisos.mjs';
+import { onRequestDelete as quitarIntegrante } from '../functions/api/equipos/[equipo]/integrantes.js';
 
 const ACCESS_SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', import.meta.url), 'utf8');
 const TASK_SCHEMA = [
   readFileSync(new URL('../migrations/0002_tareas.sql', import.meta.url), 'utf8'),
-  readFileSync(new URL('../migrations/0003_avisos.sql', import.meta.url), 'utf8')
+  readFileSync(new URL('../migrations/0003_avisos.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('../migrations/0004_equipos-bootstrap.sql', import.meta.url), 'utf8')
 ].join('\n');
 const ORIGIN = 'https://tablero.example';
 
@@ -30,7 +33,8 @@ function seed() {
 }
 
 function makeEnv(db) {
-  return { DB: db, APP_ORIGIN: ORIGIN, RESEND_API_KEY: 'clave', MAIL_FROM: 'Tablero <no-reply@ejemplo.com>' };
+  // Assignment email delivery is exercised with a fake provider in avisos.test.mjs.
+  return { DB: db, APP_ORIGIN: ORIGIN };
 }
 
 function request(method, path, body, headers = {}) {
@@ -75,6 +79,47 @@ test('un miembro ve las tareas de su equipo y no las de otro', async () => {
 
     const sinSesion = await call(listarTareas, request('GET', '/api/equipos/eq-operaciones/tareas'), env, { equipo: 'eq-operaciones' });
     assert.equal(sinSesion.status, 401);
+  } finally {
+    db.close();
+  }
+});
+
+test('todo integrante ve los nombres y roles activos, sólo dentro de su equipo', async () => {
+  const { onRequestGet } = await import('../functions/api/equipos/[equipo]/integrantes.js');
+  const db = seed();
+  try {
+    const now = new Date().toISOString();
+    db.exec(`INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-inactivo','inactivo@ejemplo.com','Integrante inactivo',0,'${now}')`);
+    db.exec(`INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-inactivo','eq-operaciones','integrante','${now}')`);
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const member = await sessionFor(db, 'usr-integrante');
+    const get = (equipo, headers) => request('GET', `/api/equipos/${equipo}/integrantes`, undefined, headers);
+    const tareas = () => call(listarTareas, request('GET', '/api/equipos/eq-operaciones/tareas', undefined, { cookie }), env, { equipo: 'eq-operaciones' });
+    const before = await (await tareas()).json();
+
+    for (const userCookie of [member.cookie, cookie]) {
+      const list = await call(onRequestGet, get('eq-operaciones', { cookie: userCookie }), env, { equipo: 'eq-operaciones' });
+      assert.equal(list.status, 200);
+      assert.equal(list.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await list.json(), {
+        ok: true,
+        integrantes: [
+          { id: 'usr-integrante', nombre: 'Integrante Norte', rol: 'integrante' },
+          { id: 'usr-valentina', nombre: 'Valentina Ruiz', rol: 'coordinador' }
+        ]
+      });
+    }
+
+    for (const [equipo, headers, status, error] of [
+      ['eq-operaciones', {}, 401, 'Sesión inválida o vencida.'],
+      ['eq-privado', { cookie }, 404, 'Equipo no encontrado.'],
+      ['eq-faltante', { cookie }, 404, 'Equipo no encontrado.']
+    ]) {
+      const rejected = await call(onRequestGet, get(equipo, headers), env, { equipo });
+      assert.equal(rejected.status, status);
+      assert.deepEqual(await rejected.json(), { ok: false, error });
+    }
+    assert.deepEqual(await (await tareas()).json(), before);
   } finally {
     db.close();
   }
@@ -209,6 +254,40 @@ test('la creación rechaza datos inválidos sin tocar lo almacenado', async () =
   } finally {
     db.close();
   }
+});
+
+test('quitar una membresía revoca sus tareas y sus avisos, sin tocar otras personas ni equipos', async (t) => {
+  const db = seed();
+  t.after(() => db.close());
+  const admin = await sessionFor(db, 'usr-valentina');
+  const member = await sessionFor(db, 'usr-integrante');
+  const equipo = 'eq-operaciones';
+  const path = `/api/equipos/${equipo}`;
+  const created = await call(crearTarea, request('POST', `${path}/tareas`, {
+    titulo: 'Tarea asignada', responsable: 'usr-integrante'
+  }, { cookie: admin.cookie }), admin.env, { equipo });
+  assert.equal(created.status, 201);
+  const { tarea } = await created.json();
+  assert.deepEqual(tarea.responsable, { id: 'usr-integrante', nombre: 'Integrante Norte' });
+  const listTasks = async session => call(listarTareas, request('GET', `${path}/tareas`, undefined, { cookie: session.cookie }), session.env, { equipo });
+  const listNotices = async () => (await call(listarAvisos, request('GET', '/api/avisos', undefined, { cookie: member.cookie }), member.env)).json();
+  const { avisos } = await listNotices();
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].taskId, tarea.id);
+  const before = (await (await listTasks(admin)).json()).tareas;
+
+  const removed = await call(quitarIntegrante, request('DELETE', `${path}/integrantes`, { id: 'usr-integrante' }, { cookie: admin.cookie }), admin.env, { equipo });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(await removed.json(), { ok: true });
+  const inaccessible = await listTasks(member);
+  assert.equal(inaccessible.status, 404);
+  assert.deepEqual(await inaccessible.json(), { ok: false, error: 'Equipo no encontrado.' });
+  assert.deepEqual(await listNotices(), { ok: true, avisos: [] });
+  const notice = await call(marcarAvisoLeido, request('POST', `/api/avisos/${avisos[0].id}/leido`, {}, { cookie: member.cookie }), member.env, { aviso: avisos[0].id });
+  assert.equal(notice.status, 404);
+  assert.deepEqual(await notice.json(), { ok: false, error: 'Aviso no encontrado.' });
+  assert.deepEqual((await (await listTasks(admin)).json()).tareas,
+    before.map(task => task.responsable?.id === 'usr-integrante' ? { ...task, responsable: null } : task));
 });
 
 test('una tarea de otro equipo no existe para este equipo', async () => {

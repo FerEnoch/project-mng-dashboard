@@ -7,8 +7,11 @@ import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
 import { listarEquipos, verEquipo } from '../functions/_shared/equipos.mjs';
+import * as equiposRoute from '../functions/api/equipos/index.js';
+import * as rosterRoute from '../functions/api/equipos/[equipo]/integrantes.js';
 
-const SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', import.meta.url), 'utf8');
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
+  .map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://tablero.example';
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
@@ -74,6 +77,169 @@ function tokenFromCall(call) {
   const match = body.text.match(/#token=([A-Za-z0-9_-]+)/);
   return match ? match[1] : null;
 }
+
+async function signIn(env, mail, email) {
+  const before = mail.calls.length;
+  await call(solicitar, postRequest('/api/acceso/solicitar', { email }), env);
+  assert.equal(mail.calls.length, before + 1);
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token: tokenFromCall(mail.calls.at(-1)) }), env);
+  assert.equal(login.status, 200);
+  return login.headers.get('set-cookie').split(';')[0];
+}
+
+const readTeams = async (env, cookie) => (await call(listarEquipos, getRequest('/api/equipos', { cookie }), env)).json();
+
+function roster(env, equipo) {
+  const path = `/api/equipos/${equipo}/integrantes`;
+  const handlers = { GET: rosterRoute.onRequestGet, POST: rosterRoute.onRequestPost, PATCH: rosterRoute.onRequestPatch, DELETE: rosterRoute.onRequestDelete };
+  return (method, cookie, body) => {
+    assert.equal(typeof handlers[method], 'function', `la nómina admite ${method}`);
+    return call(handlers[method], new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }), env, { equipo });
+  };
+}
+
+async function expectResponse(response, status, payload) {
+  assert.equal(response.status, status);
+  assert.deepEqual(await response.json(), payload);
+  assert.equal(response.headers.get('set-cookie'), null);
+}
+
+test('un email desconocido verifica su identidad y crea un equipo propio sólo después de entrar', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const email = 'persona.nueva@ejemplo.com';
+  const path = '/api/acceso/solicitar';
+  const ordinary = await call(solicitar, postRequest(path, { email }), env);
+  await expectResponse(ordinary, 202, { ok: true, mensaje: 'Si esa dirección está invitada, te enviamos un enlace de acceso. Revisá tu correo.' });
+  assert.equal(mail.calls.length, 0);
+  await expectResponse(await call(solicitar, postRequest(path, { email: ' PERSONA.NUEVA@ejemplo.com ', crear: true }), env), 202, {
+    ok: true, mensaje: 'Si el correo puede recibir un enlace de acceso, te lo enviamos. Abrilo para crear tu equipo.'
+  });
+  assert.equal(mail.calls.length, 1);
+  assert.deepEqual(JSON.parse(mail.calls[0].init.body).to, [email]);
+  assert.equal(typeof equiposRoute.onRequestPost, 'function', 'el acceso permite crear un equipo');
+  const create = (body, headers) => call(equiposRoute.onRequestPost, postRequest('/api/equipos', body, headers), env);
+  const form = { nombre: ' Proyecto semilla ', nombreVisible: ' Persona Nueva ' };
+  await expectResponse(await create(form), 401, { ok: false, error: 'Sesión inválida o vencida.' });
+  const token = tokenFromCall(mail.calls[0]);
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+  assert.equal(login.status, 200);
+  assert.deepEqual((await login.json()).equipos, []);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  await expectResponse(await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env), 401,
+    { ok: false, error: 'El enlace no es válido o ya fue usado.' });
+  const created = await create(form, { cookie });
+  assert.equal(created.status, 201);
+  const { ok, equipo } = await created.json();
+  assert.equal(ok, true);
+  assert.deepEqual(equipo, { id: equipo.id, nombre: 'Proyecto semilla', rol: 'coordinador' });
+  assert.match(equipo.id, /^[A-Za-z0-9_-]+$/);
+  const session = await readTeams(env, cookie);
+  assert.deepEqual(session, { ok: true, id: session.id, nombre: 'Persona Nueva', equipos: [equipo] });
+  await expectResponse(await roster(env, equipo.id)('GET', cookie), 200, {
+    ok: true, integrantes: [{ id: session.id, nombre: 'Persona Nueva', rol: 'coordinador' }]
+  });
+});
+
+test('crear equipo rechaza datos inválidos sin modificar perfil, equipos, nómina ni correo', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const cookie = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const before = await readTeams(env, cookie);
+  const leer = roster(env, 'eq-operaciones');
+  const miembros = await (await leer('GET', cookie)).json();
+  const valid = { nombre: 'Nuevo proyecto', nombreVisible: 'No debe cambiar' };
+  assert.equal(typeof equiposRoute.onRequestPost, 'function', 'el acceso permite crear un equipo');
+  for (const [body, status, error, headers] of [
+    [{ ...valid, nombre: '  ' }, 400, 'Escribí un nombre de equipo de hasta 100 caracteres.'],
+    [{ ...valid, nombre: 'x'.repeat(101) }, 400, 'Escribí un nombre de equipo de hasta 100 caracteres.'],
+    [{ ...valid, nombreVisible: '' }, 400, 'Escribí un nombre visible de hasta 100 caracteres.'],
+    [{ ...valid, rol: 'integrante' }, 400, 'Datos inválidos.'],
+    [valid, 403, 'Origen no permitido.', { origin: 'https://otro.example' }]
+  ]) {
+    await expectResponse(await call(equiposRoute.onRequestPost, postRequest('/api/equipos', body, { cookie, ...headers }), env),
+      status, { ok: false, error });
+    assert.deepEqual(await readTeams(env, cookie), before);
+    await expectResponse(await leer('GET', cookie), 200, miembros);
+    assert.equal(mail.calls.length, 1, 'sólo se envió el enlace inicial');
+  }
+});
+
+test('el rol de integrante no permite invitar, cambiar roles ni quitar integrantes', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const cookie = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const manage = roster(env, 'eq-rrhh');
+  const before = (await readTeams(env, cookie)).equipos;
+  const expected = { ok: true, integrantes: [{ id: 'usr-valentina', nombre: 'Valentina Ruiz', rol: 'integrante' }] };
+  for (const [method, body] of [
+    ['POST', { email: 'otra@ejemplo.com', rol: 'coordinador' }],
+    ['PATCH', { id: 'usr-valentina', rol: 'coordinador' }],
+    ['DELETE', { id: 'usr-valentina' }]
+  ]) {
+    await expectResponse(await manage(method, cookie, body), 403, { ok: false, error: 'Sólo la coordinación puede gestionar integrantes.' });
+    assert.deepEqual((await readTeams(env, cookie)).equipos, before);
+    await expectResponse(await manage('GET', cookie), 200, expected);
+    assert.equal(mail.calls.length, 1);
+  }
+  await call(solicitar, postRequest('/api/acceso/solicitar', { email: 'otra@ejemplo.com' }), env);
+  assert.equal(mail.calls.length, 1, 'el intento rechazado no dejó una invitación habilitada');
+});
+
+test('la coordinación invita por email sin activar membresías y después puede cambiar o quitar roles', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const equipo = 'eq-operaciones';
+  const manage = roster(env, equipo);
+  const before = await (await manage('GET', admin)).json();
+  for (const [email, rol, nombre] of [
+    [' nueva@ejemplo.com ', 'coordinador', 'nueva'],
+    ['colega@ejemplo.com', 'integrante', 'colega']
+  ]) {
+    const own = await (await manage('GET', admin)).json();
+    const count = mail.calls.length;
+    await expectResponse(await manage('POST', admin, { email, rol }), 202, { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+    assert.equal(mail.calls.length, count + 1);
+    assert.deepEqual(JSON.parse(mail.calls.at(-1).init.body).to, [email.trim()]);
+    await expectResponse(await manage('GET', admin), 200, own);
+    const token = tokenFromCall(mail.calls.at(-1));
+    const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const session = await readTeams(env, cookie);
+    assert.deepEqual(session.equipos, [{ id: equipo, nombre: 'Operaciones de clientes', rol }]);
+    const invited = { id: session.id, nombre, rol };
+    assert.deepEqual((await (await manage('GET', cookie)).json()).integrantes.find(row => row.id === session.id), invited);
+    await expectResponse(await manage('PATCH', admin, { id: invited.id, rol: 'integrante' }), 200, { ok: true });
+    assert.equal((await readTeams(env, cookie)).equipos[0].rol, 'integrante');
+    await expectResponse(await manage('DELETE', admin, { id: invited.id }), 200, { ok: true });
+    assert.deepEqual((await readTeams(env, cookie)).equipos, []);
+    await expectResponse(await manage('GET', cookie), 404, { ok: false, error: 'Equipo no encontrado.' });
+    await expectResponse(await manage('GET', admin), 200, before);
+  }
+  for (const [method, body] of [['PATCH', { id: 'usr-valentina', rol: 'integrante' }], ['DELETE', { id: 'usr-valentina' }]]) {
+    await expectResponse(await manage(method, admin, body), 409, { ok: false, error: 'El equipo debe conservar al menos una persona coordinadora.' });
+    await expectResponse(await manage('GET', admin), 200, before);
+  }
+  for (const [method, body] of [['POST', { email: 'nadie@ejemplo.com', rol: 'coordinador' }],
+    ['PATCH', { id: 'usr-otro', rol: 'integrante' }], ['DELETE', { id: 'usr-otro' }]]) {
+    await expectResponse(await roster(env, 'eq-privado')(method, admin, body), 404, { ok: false, error: 'Equipo no encontrado.' });
+  }
+  assert.equal(mail.calls.length, 3);
+});
 
 test('responde igual a direcciones conocidas y desconocidas', async () => {
   const db = seed();

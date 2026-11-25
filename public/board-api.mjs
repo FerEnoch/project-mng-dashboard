@@ -1,5 +1,5 @@
 // API-backed data source for the board. It exposes the same surface as the
-// fixture model in `board-state.mjs`, so the rendering code does not change.
+// fixture model in `board-state.mjs`, plus live-only coordination actions.
 // The server decides what each member can read and update.
 import { BREAKPOINT, navigation } from './board-state.mjs';
 
@@ -11,7 +11,7 @@ const ETIQUETAS = {
   cancelada: 'Cancelada'
 };
 const ESTADO_POR_ETIQUETA = Object.fromEntries(Object.entries(ETIQUETAS).map(([estado, etiqueta]) => [etiqueta, estado]));
-const PRIORIDADES = { baja: 'Baja', media: 'Media', alta: 'Alta' };
+export const PRIORIDADES = { baja: 'Baja', media: 'Media', alta: 'Alta' };
 
 function initialsOf(name) {
   return String(name || '')
@@ -43,15 +43,62 @@ export async function loadSession() {
   const response = await fetch('/api/equipos', { credentials: 'same-origin' });
   if (!response.ok) return null;
   const payload = await response.json().catch(() => ({}));
-  if (!payload.ok || !Array.isArray(payload.equipos) || payload.equipos.length === 0) return null;
+  if (!payload.ok || !Array.isArray(payload.equipos)) return null;
   return { id: payload.id ?? null, nombre: payload.nombre ?? '', equipos: payload.equipos };
 }
 
-export async function createApiBoard(width, { equipo, member }) {
+// One guard per live tab, shared across team switches. A confirmed identity
+// change stays latched; an unavailable session check is never proof of a change.
+export function createSessionGuard(memberId, onChange) {
+  let changed = false;
+  return {
+    get changed() { return changed; },
+    async revalidate() {
+      if (changed) return 'changed';
+      const current = await loadSession().catch(() => null);
+      if (!changed && current?.id && current.id !== memberId) {
+        changed = true;
+        onChange?.();
+      }
+      if (changed) return 'changed';
+      return current?.id ? 'current' : 'unavailable';
+    }
+  };
+}
+
+export const roleLabel = role => role === 'coordinador' ? 'Coordinación' : 'Integrante';
+const teamKey = id => `norte:equipo:${id}`;
+
+export function selectSessionTeam(session, queryId, storage) {
+  const fromQuery = session.equipos.find(team => team.id === queryId);
+  if (fromQuery) return fromQuery;
+  let stored;
+  try {
+    if (session.id) stored = (storage ?? globalThis.localStorage)?.getItem(teamKey(session.id));
+  } catch {
+    // A blocked or unavailable device store does not prevent access.
+  }
+  return session.equipos.find(team => team.id === stored) ?? session.equipos[0] ?? null;
+}
+
+export function rememberSessionTeam(session, teamId, storage) {
+  if (!session.id || !session.equipos.some(team => team.id === teamId)) return;
+  try {
+    (storage ?? globalThis.localStorage)?.setItem(teamKey(session.id), teamId);
+  } catch {
+    // The URL still preserves a selection when device storage is blocked.
+  }
+}
+
+export function teamBoardUrl(teamId) {
+  return `./?${new URLSearchParams({ vista: 'mis-tareas', equipo: teamId })}`;
+}
+
+export async function createApiBoard(width, { equipo, member, sessionGuard = createSessionGuard(member.id) }) {
   const desktop = width > BREAKPOINT;
   const state = {
     me: { id: member.id, name: member.name },
-    team: { id: equipo.id, name: equipo.nombre },
+    team: { id: equipo.id, name: equipo.nombre, role: equipo.rol },
     tasks: [],
     notices: [],
     notice: null,
@@ -59,6 +106,7 @@ export async function createApiBoard(width, { equipo, member }) {
     selectedTaskId: null
   };
 
+  const teamPath = `/api/equipos/${encodeURIComponent(state.team.id)}`;
   const teamTasks = () => state.tasks.filter((task) => task.teamId === state.team.id);
   const visible = () => teamTasks().filter((task) => state.view === 'team' || (state.view === 'my' && task.ownerId === state.me.id));
 
@@ -83,10 +131,59 @@ export async function createApiBoard(width, { equipo, member }) {
     state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
   }
 
+  async function mutateRoster(method, fields) {
+    const response = await fetch(`${teamPath}/integrantes`, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(fields)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) return { ok: false, message: payload.error ?? 'No pudimos guardar el cambio. Probá de nuevo.' };
+    return { ok: true, message: payload.mensaje };
+  }
+
+  async function writeTask(path, method, fields, fallback) {
+    const access = await sessionGuard.revalidate();
+    if (sessionGuard.changed) return { ok: false, sessionChanged: true };
+    if (access !== 'current') return { ok: false, message: 'No pudimos verificar tu sesión. Probá de nuevo.' };
+    const response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(fields)
+    });
+    // The shared cookie can change after preflight. Keep a genuine denial
+    // unchanged, but surface a now-confirmed account switch instead.
+    if (response.status === 403) await sessionGuard.revalidate();
+    const payload = await response.json().catch(() => ({}));
+    if (sessionGuard.changed) return { ok: false, sessionChanged: true };
+    return response.ok ? { ok: true, payload } : { ok: false, message: payload.error ?? fallback };
+  }
+
   await load();
 
   return {
     isLive: true,
+    canCreateTasks: equipo.rol === 'coordinador',
+    async loadMembers() {
+      const response = await fetch(`${teamPath}/integrantes`, { credentials: 'same-origin' });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(payload.integrantes)) {
+        return { ok: false, message: payload.error ?? 'No pudimos cargar los responsables. Cerrá el formulario y probá de nuevo.' };
+      }
+      return { ok: true, members: payload.integrantes };
+    },
+    inviteMember: fields => mutateRoster('POST', fields),
+    changeMemberRole: fields => mutateRoster('PATCH', fields),
+    removeMember: id => mutateRoster('DELETE', { id }),
+    async createTask(fields) {
+      const result = await writeTask(`${teamPath}/tareas`, 'POST', fields, 'No pudimos guardar la tarea. Probá de nuevo.');
+      if (!result.ok) return result;
+      const created = toTask(result.payload.tarea, state.team.id);
+      state.tasks.push(created);
+      return { ok: true, id: created.id, message: `Tarea ${created.id} creada.` };
+    },
     snapshot: () => structuredClone(state),
     visibleTasks: () => structuredClone(visible()),
     selectedTask: () => structuredClone(visible().find((task) => task.id === state.selectedTaskId) ?? null),
@@ -131,15 +228,9 @@ export async function createApiBoard(width, { equipo, member }) {
       if (task.ownerId !== state.me.id) return { ok: false, message: 'Sólo podés actualizar las tareas que tenés asignadas.' };
       const estado = ESTADO_POR_ETIQUETA[status];
       if (!estado) return { ok: false, message: 'Elegí un estado válido.' };
-      const response = await fetch(`/api/equipos/${encodeURIComponent(state.team.id)}/tareas/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ estado })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) return { ok: false, message: payload.error ?? 'No se pudo actualizar la tarea.' };
-      const updated = toTask(payload.tarea, state.team.id);
+      const result = await writeTask(`${teamPath}/tareas/${encodeURIComponent(id)}`, 'PATCH', { estado }, 'No se pudo actualizar la tarea.');
+      if (!result.ok) return result;
+      const updated = toTask(result.payload.tarea, state.team.id);
       state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
       return { ok: true, message: `Tarea ${id} actualizada: ${status}.` };
     }

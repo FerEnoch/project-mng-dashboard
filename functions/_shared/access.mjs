@@ -1,6 +1,8 @@
 // Shared helpers for the access API: origin checks, token handling, cookies,
 // session lookup and the team membership queries.
 
+import { mailConfigured, sendLoginLink } from './mail.mjs';
+
 export const SESSION_COOKIE = '__Host-board_session';
 export const LOGIN_TTL_MS = 15 * 60 * 1000;
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -76,6 +78,54 @@ export function randomToken(byteLength = 32) {
 export async function hashToken(token) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const ISSUE_CHALLENGE = `
+  INSERT INTO login_challenges (id, user_id, token_hash, issued_at, expires_at, consumed_at, last_issued_at)
+  SELECT ?, u.id, ?, ?, ?, NULL, ?
+  FROM users u
+  WHERE u.email_normalized = ?
+    AND u.active = 1
+    AND (? OR EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id)
+           OR EXISTS (SELECT 1 FROM pending_team_invites i WHERE i.email_normalized = u.email_normalized))
+    AND NOT EXISTS (SELECT 1 FROM login_challenges c WHERE c.user_id = u.id AND c.last_issued_at > ?)
+  ON CONFLICT(user_id) DO UPDATE SET
+    id = excluded.id,
+    token_hash = excluded.token_hash,
+    issued_at = excluded.issued_at,
+    expires_at = excluded.expires_at,
+    consumed_at = NULL,
+    last_issued_at = excluded.last_issued_at
+  WHERE login_challenges.last_issued_at <= ?
+`;
+
+// All links share the same expiry, recipient cooldown and atomic redemption.
+// Provisioning an email never grants a session or membership; the recipient
+// has to prove control of the address by redeeming the link.
+export async function issueLoginLink(env, { email, bootstrap = false, waitUntil }) {
+  if (!mailConfigured(env)) return;
+  const now = Date.now();
+  const issuedAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + LOGIN_TTL_MS).toISOString();
+  const cutoff = new Date(now - RESEND_COOLDOWN_MS).toISOString();
+  const token = randomToken();
+  const challengeId = randomToken(16);
+  const [, result] = await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO users (id, email_normalized, display_name, created_at)
+      SELECT ?, ?, ?, ?
+      WHERE ? OR EXISTS (SELECT 1 FROM pending_team_invites WHERE email_normalized = ?)
+      ON CONFLICT(email_normalized) DO NOTHING
+    `).bind(randomToken(16), email, email.split('@')[0].slice(0, 100), issuedAt, Number(bootstrap), email),
+    env.DB.prepare(ISSUE_CHALLENGE)
+      .bind(challengeId, await hashToken(token), issuedAt, expiresAt, issuedAt, email, Number(bootstrap), cutoff, cutoff)
+  ]);
+  if (result.meta.changes !== 1) return;
+
+  const link = `${appOrigin(env)}/acceso#token=${token}`;
+  const delivery = sendLoginLink(env, { to: email, link, idempotencyKey: challengeId }).catch(() => undefined);
+  if (typeof waitUntil === 'function') waitUntil(delivery);
+  else await delivery;
 }
 
 export function isTokenFormat(value) {

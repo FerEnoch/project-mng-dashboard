@@ -12,28 +12,47 @@
   <a class="skip-link" href="#main">Ir al contenido</a>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
-    <div class="workspace"><strong id="workspace-org">Estudio Norte</strong><span> / <span id="workspace-team">Operaciones de clientes</span></span></div>
-    <label class="team-switch" for="team-select" hidden>Equipo
-      <select id="team-select" name="equipo"></select>
-    </label>
-    <div class="profile"><span class="avatar" aria-hidden="true">VR</span><div><strong id="profile-name">Valentina Ruiz</strong><span class="small" id="profile-role">Integrante del equipo</span></div></div>
+    <div class="workspace" id="sample-workspace"><strong>Estudio Norte</strong><span> / Operaciones de clientes</span></div>
+    <details class="team-switch profile-menu" id="team-switch" hidden>
+      <summary id="team-trigger" aria-label="Tu cuenta y tu equipo">
+        <span class="avatar" aria-hidden="true" id="profile-avatar">VR</span>
+        <span class="profile-name" id="profile-name">Valentina Ruiz</span>
+        <span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="switch-panel">
+        <p class="menu-label eyebrow">Equipo actual</p>
+        <p class="menu-current"><strong id="workspace-team"></strong><span class="role-badge" id="profile-role"></span></p>
+        <ul class="team-list" id="switch-options" aria-label="Cambiar de equipo"></ul>
+        <div class="team-actions">
+          <button type="button" id="open-roster" aria-haspopup="dialog" aria-controls="roster-dialog">Integrantes del equipo</button>
+          <a href="./acceso?crear=1">Crear un equipo</a>
+          <a href="./acceso">Gestionar acceso</a>
+        </div>
+        <div class="menu-divider" role="separator"></div>
+        <button type="button" class="menu-signout" id="sign-out-board">Cerrar sesión</button>
+      </div>
+    </details>
   </header>
-  <div class="team-context"><strong>Operaciones de clientes</strong><span> · Estudio Norte</span></div>
-  <nav class="navigation" aria-label="Navegación principal">
+  <div class="team-context" id="sample-team-context"><strong>Operaciones de clientes</strong><span> · Estudio Norte</span></div>
+  <nav class="navigation" id="board-navigation" aria-label="Navegación principal">
     <button type="button" id="nav-my" data-view="my" aria-controls="board-view"><span aria-hidden="true">✓</span><span>Mis tareas</span></button>
     <button type="button" id="nav-team" data-view="team" aria-controls="board-view"><span aria-hidden="true">▦</span><span>Tablero del equipo</span></button>
     <button type="button" id="nav-inbox" data-view="inbox" aria-controls="inbox-view"><span aria-hidden="true">▱</span><span>Avisos</span></button>
   </nav>
-  <main id="main" tabindex="-1">
-    <section class="page-heading" aria-labelledby="page-title">
-      <div><p class="eyebrow" id="eyebrow">Operaciones de clientes · Tu equipo</p><h1 id="page-title" tabindex="-1">Tablero del equipo</h1><p class="subtitle" id="subtitle">Todo el equipo a la vista. Cada tarea, con su responsable.</p></div>
+  <main id="main" class="keyboard-focus-ring" tabindex="-1">
+    <section class="notice session-change" id="session-change" aria-labelledby="session-change-title" hidden>
+      <h1 id="session-change-title" class="keyboard-focus-ring" tabindex="-1">Tu sesión cambió en otra pestaña.</h1>
+      <p><a href="./acceso">Volvé a entrar</a> para seguir usando el tablero.</p>
+    </section>
+    <section class="page-heading" id="board-heading" aria-labelledby="page-title">
+      <div><p class="eyebrow" id="eyebrow">Operaciones de clientes · Tu equipo</p><h1 id="page-title" class="keyboard-focus-ring" tabindex="-1">Tablero del equipo</h1><p class="subtitle" id="subtitle">Todo el equipo a la vista. Cada tarea, con su responsable.</p></div>
       <span class="sample">DEMO · 14 OCT 2026</span>
     </section>
     <section id="board-view" aria-labelledby="page-title">
       <button class="assignment-link" id="notice-link" type="button" hidden><span><strong>Tenés una nueva asignación</strong><small>Presupuesto de imprenta · Aviso de ejemplo</small></span><span aria-hidden="true">↗</span></button>
       <div class="layout">
         <section class="grid-panel" aria-labelledby="list-title">
-          <div class="toolbar"><div><h2 id="list-title">Tareas del equipo</h2><p class="small" id="count"></p></div><span class="small" id="scope">Operaciones de clientes</span></div>
+          <div class="toolbar"><div><h2 id="list-title">Tareas del equipo</h2><p class="small" id="count"></p></div><span class="small" id="scope">Operaciones de clientes</span><button class="primary new-task" id="new-task" type="button" aria-haspopup="dialog" aria-controls="create-task-dialog" hidden>Nueva tarea</button></div>
           <div id="tasks"></div>
           <p class="grid-foot">Elegí una tarea para ver su contexto y prioridad.</p>
         </section>
@@ -41,8 +60,42 @@
       </div>
     </section>
     <section id="inbox-view" aria-labelledby="page-title" hidden></section>
-    <p class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-    <footer class="demo-note" id="board-note"><strong>Demo local · Datos ficticios.</strong> Los cambios se pierden al recargar. Sin inicio de sesión, almacenamiento ni envíos. Las restricciones son solo de esta interfaz: no hay autorización ni aislamiento entre equipos verificados por un servidor. El <a href="./acceso">acceso por invitación</a> ya funciona contra el servicio local: esa parte sí valida los equipos en el servidor.</footer>
+    <dialog class="create-task-dialog" id="create-task-dialog" aria-labelledby="create-task-title" aria-describedby="create-task-team">
+      <h2 id="create-task-title">Nueva tarea</h2>
+      <p class="small" id="create-task-team"></p>
+      <form id="create-task-form">
+        <fieldset class="create-task-fields" id="create-task-fields" aria-label="Datos de la tarea">
+          <div class="full-field"><label for="create-title">Título</label><input id="create-title" name="titulo" maxlength="200" required autofocus></div>
+          <div class="full-field"><label for="create-member">Responsable</label><select id="create-member" name="responsable" required></select></div>
+          <div class="full-field"><label for="create-description">Descripción (opcional)</label><textarea id="create-description" name="descripcion" rows="3" maxlength="4000"></textarea></div>
+          <div><label for="create-priority">Prioridad</label><select id="create-priority" name="prioridad"></select></div>
+          <div><label for="create-due">Vencimiento (opcional)</label><input id="create-due" name="vencimiento" type="date"></div>
+        </fieldset>
+        <p class="create-task-status" id="create-task-status" role="status" aria-atomic="true"></p>
+        <div class="create-task-actions">
+          <button id="create-cancel" type="button">Cancelar</button>
+          <button class="primary" id="create-save" type="submit" disabled>Guardar tarea</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="create-task-dialog roster-dialog" id="roster-dialog" aria-labelledby="roster-title" aria-describedby="roster-team">
+      <h2 id="roster-title">Integrantes del equipo</h2>
+      <p class="small" id="roster-team"></p>
+      <ul class="roster-list" id="roster-list" aria-label="Integrantes y roles"></ul>
+      <form id="invite-form" class="invite-form" hidden>
+        <h3>Invitar por email</h3>
+        <p class="small">La persona se suma al equipo cuando confirma su enlace de acceso.</p>
+        <fieldset class="create-task-fields" id="invite-fields" aria-label="Datos de la invitación">
+          <div><label for="invite-email">Email</label><input id="invite-email" type="email" name="email" autocomplete="off" required></div>
+          <div><label for="invite-role">Rol</label><select id="invite-role" name="rol"><option value="integrante">Integrante</option><option value="coordinador">Coordinación</option></select></div>
+        </fieldset>
+        <div class="create-task-actions"><button class="primary" type="submit">Enviar invitación</button></div>
+      </form>
+      <p class="create-task-status" id="roster-status" role="status" aria-atomic="true"></p>
+      <form method="dialog" class="create-task-actions"><button type="submit" id="roster-close" autofocus>Cerrar</button></form>
+    </dialog>
+    <p class="feedback board-feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+    <footer class="demo-note" id="board-note"><strong>Demo local · Datos ficticios.</strong> Los cambios se pierden al recargar. Sin inicio de sesión, almacenamiento ni envíos. Las restricciones son solo de esta interfaz: no hay autorización ni aislamiento entre equipos verificados por un servidor. <a href="./acceso">Entrá por email o creá un equipo</a> para usar el tablero en vivo.</footer>
     <noscript><p class="notice">Activá JavaScript para consultar las tareas de esta demo.</p></noscript>
   </main>
 </body>
