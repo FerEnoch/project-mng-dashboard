@@ -6,6 +6,7 @@ import { createTestD1 } from '../tools/sqlite-d1.mjs';
 import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js';
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
+import { listarTareas } from '../functions/_shared/tareas.mjs';
 import { listarEquipos, verEquipo } from '../functions/_shared/equipos.mjs';
 import * as equiposRoute from '../functions/api/equipos/index.js';
 import * as rosterRoute from '../functions/api/equipos/[equipo]/integrantes.js';
@@ -143,7 +144,7 @@ test('un email desconocido verifica su identidad y crea un equipo propio sólo d
   const session = await readTeams(env, cookie);
   assert.deepEqual(session, { ok: true, id: session.id, nombre: 'Persona Nueva', equipos: [equipo] });
   await expectResponse(await roster(env, equipo.id)('GET', cookie), 200, {
-    ok: true, integrantes: [{ id: session.id, nombre: 'Persona Nueva', rol: 'coordinador' }]
+    ok: true, pendientes: [], integrantes: [{ id: session.id, nombre: 'Persona Nueva', rol: 'coordinador' }]
   });
 });
 
@@ -214,7 +215,9 @@ test('la coordinación invita por email sin activar membresías y después puede
     await expectResponse(await manage('POST', admin, { email, rol }), 202, { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
     assert.equal(mail.calls.length, count + 1);
     assert.deepEqual(JSON.parse(mail.calls.at(-1).init.body).to, [email.trim()]);
-    await expectResponse(await manage('GET', admin), 200, own);
+    const pending = await (await manage('GET', admin)).json();
+    assert.deepEqual(pending.pendientes.map(({ email: pendingEmail, nombre: pendingNombre, rol: pendingRol }) => [pendingEmail, pendingNombre, pendingRol]),
+      [[email.trim(), nombre, rol]], 'la invitación queda pendiente de confirmación para coordinación');
     const token = tokenFromCall(mail.calls.at(-1));
     const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
     assert.equal(login.status, 200);
@@ -239,6 +242,121 @@ test('la coordinación invita por email sin activar membresías y después puede
     await expectResponse(await roster(env, 'eq-privado')(method, admin, body), 404, { ok: false, error: 'Equipo no encontrado.' });
   }
   assert.equal(mail.calls.length, 3);
+});
+
+test('una invitación con nombre y mensaje queda pendiente de confirmación sólo para coordinación', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const manage = roster(env, 'eq-operaciones');
+
+  // Primera invitada: canjea su enlace y queda como integrante (vista sin coordinación).
+  await expectResponse(await manage('POST', admin, { email: 'primera@ejemplo.com', rol: 'integrante' }), 202,
+    { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  const primera = await call(confirmar, postRequest('/api/acceso/confirmar', { token: tokenFromCall(mail.calls.at(-1)) }), env);
+  assert.equal(primera.status, 200);
+  const primeraCookie = primera.headers.get('set-cookie').split(';')[0];
+
+  // Segunda invitación con nombre y mensaje: aceptada y visible como pendiente.
+  await expectResponse(await manage('POST', admin, {
+    email: 'segunda@ejemplo.com', rol: 'integrante', nombre: 'Segunda Persona', mensaje: 'Sumate al equipo esta semana.'
+  }), 202, { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  assert.equal(mail.calls.length, 3, 'se envió el enlace de la segunda invitación');
+  const asAdmin = await (await manage('GET', admin)).json();
+  assert.deepEqual(asAdmin.pendientes.map(({ email, nombre, rol }) => [email, nombre, rol]),
+    [['segunda@ejemplo.com', 'Segunda Persona', 'integrante']], 'coordinación ve la pendiente con el nombre');
+  const asMember = await (await manage('GET', primeraCookie)).json();
+  assert.ok(!('pendientes' in asMember), 'la integrante no ve la nómina de pendientes');
+  assert.ok(asMember.integrantes.some(row => row.nombre === 'Valentina Ruiz'));
+
+  // El canje crea la membresía con el nombre de la invitación y vacía las pendientes.
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token: tokenFromCall(mail.calls.at(-1)) }), env);
+  assert.equal(login.status, 200);
+  const after = await (await manage('GET', admin)).json();
+  assert.deepEqual(after.pendientes, [], 'el canje consume la invitación');
+  const joined = after.integrantes.find(row => row.nombre === 'Segunda Persona');
+  assert.ok(joined && joined.rol === 'integrante', 'el nombre de la invitación se usa como nombre visible');
+});
+
+test('el correo de invitación lleva el mensaje del coordinador y el mismo enlace de 15 minutos', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const manage = roster(env, 'eq-operaciones');
+
+  // PRESERVE: sin invitación de por medio, el correo de login queda byte-idéntico.
+  const loginPayload = JSON.parse(mail.calls[0].init.body);
+  assert.equal(loginPayload.subject, 'Tu acceso al tablero');
+  assert.deepEqual(loginPayload.text.split('\n'), [
+    'Hola,',
+    '',
+    'Entrá al tablero con este enlace. Vence en 15 minutos y se puede usar una sola vez.',
+    '',
+    `${ORIGIN}/acceso#token=${tokenFromCall(mail.calls[0])}`,
+    '',
+    'Si no pediste este acceso, ignorá este mensaje.'
+  ]);
+
+  // Invitar con mensaje: el correo de invitación lo lleva, junto a quien invita y el equipo.
+  await expectResponse(await manage('POST', admin, {
+    email: 'con-mensaje@ejemplo.com', rol: 'integrante', nombre: 'Con Mensaje',
+    mensaje: '  Sumate a Operaciones: el viernes tenemos la reunión de kickoff.  '
+  }), 202, { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  const withMessage = JSON.parse(mail.calls.at(-1).init.body);
+  assert.deepEqual(withMessage.to, ['con-mensaje@ejemplo.com']);
+  assert.ok(withMessage.text.includes('Sumate a Operaciones: el viernes tenemos la reunión de kickoff.'),
+    'el correo de invitación lleva el mensaje del coordinador');
+  assert.ok(withMessage.text.includes('Valentina Ruiz'), 'el correo nombra a quien invita');
+  assert.ok(withMessage.text.includes('Operaciones de clientes'), 'el correo nombra al equipo');
+  assert.ok(withMessage.text.includes('Con Mensaje'), 'el correo saluda por el nombre de la invitación');
+
+  // El enlace sigue siendo el #token= de 15 minutos, de un solo uso.
+  const token = tokenFromCall(mail.calls.at(-1));
+  assert.ok(token, 'el correo de invitación lleva un enlace con token');
+  const challenge = db.query(
+    `SELECT c.issued_at, c.expires_at FROM login_challenges c JOIN users u ON u.id = c.user_id WHERE u.email_normalized = 'con-mensaje@ejemplo.com'`
+  )[0];
+  assert.equal(new Date(challenge.expires_at) - new Date(challenge.issued_at), 15 * 60 * 1000, 'vence a los 15 minutos');
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+  assert.equal(login.status, 200);
+  await expectResponse(await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env), 401,
+    { ok: false, error: 'El enlace no es válido o ya fue usado.' });
+
+  // Invitar sin mensaje: el correo usa el texto estándar de invitación.
+  await expectResponse(await manage('POST', admin, { email: 'sin-mensaje@ejemplo.com', rol: 'integrante' }), 202,
+    { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  const withoutMessage = JSON.parse(mail.calls.at(-1).init.body);
+  assert.deepEqual(withoutMessage.to, ['sin-mensaje@ejemplo.com']);
+  assert.ok(!withoutMessage.text.includes('Sumate a Operaciones'), 'sin mensaje no va ningún mensaje personal');
+  assert.ok(withoutMessage.text.includes('Operaciones de clientes'), 'sigue siendo un correo de invitación');
+  assert.ok(withoutMessage.text.includes('Confirmá tu acceso con el enlace de abajo para sumarte al equipo.'),
+    'sin mensaje va el texto estándar de invitación');
+});
+
+test('invitar desde el diálogo de nueva tarea deja ver el tablero tras canjear, sin auto-login', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const sessionsBefore = db.query('SELECT COUNT(*) AS total FROM sessions')[0].total;
+  // El diálogo de nueva tarea invita con el mismo endpoint y modelo de la nómina.
+  const invited = await roster(env, 'eq-operaciones')('POST', admin, { email: 'desde-dialogo@ejemplo.com', rol: 'integrante' });
+  await expectResponse(invited, 202, { ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  assert.equal(db.query('SELECT COUNT(*) AS total FROM sessions')[0].total, sessionsBefore, 'la invitación por sí sola no abre sesión');
+  const token = tokenFromCall(mail.calls.at(-1));
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const session = await readTeams(env, cookie);
+  assert.deepEqual(session.equipos, [{ id: 'eq-operaciones', nombre: 'Operaciones de clientes', rol: 'integrante' }]);
+  const tasks = await call(listarTareas, getRequest('/api/equipos/eq-operaciones/tareas', { cookie }), env, { equipo: 'eq-operaciones' });
+  assert.equal(tasks.status, 200, 'tras canjear, la persona ve el tablero del equipo');
+  assert.equal((await tasks.json()).ok, true);
 });
 
 test('responde igual a direcciones conocidas y desconocidas', async () => {

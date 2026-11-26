@@ -47,6 +47,15 @@ export function createBoard(width) {
       state.selectedTaskId = id;
       return true;
     },
+    // "Ver en mis tareas": opens the task's detail in My tasks. The guard is
+    // against the target view, so a task that is not yours never gets forced
+    // into My tasks, and no state changes when the answer is no.
+    openMyTask(id) {
+      if (!teamTasks().some(task => task.id === id && task.ownerId === state.me.id)) return false;
+      state.view = 'my';
+      state.selectedTaskId = id;
+      return true;
+    },
     openAssignment() {
       state.view = 'my';
       state.selectedTaskId = state.notice.taskId;

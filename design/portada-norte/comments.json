@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "i3obtjsa",
+      "file": "03-equipos-acceso.html",
+      "selector": "#contenido > div > div > div > a",
+      "excerpt": "lanzar app",
+      "comment": "\"Lanzar app\"",
+      "createdAt": "2026-11-26T13:19:58.072Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T13:20:34.714Z",
+      "resolvedAt": "2026-11-26T13:20:47.651Z",
+      "resolution": "Botón en mayúscula inicial y aside reducido a solo video en autoplay."
+    },
+    {
+      "id": "bu8ev2qd",
+      "file": "03-equipos-acceso.html",
+      "selector": "#contenido > div > aside",
+      "excerpt": "Mira la app en funcionamiento Muestra sin audio · 12 segundos · tablero, detalle y avisos 00:12 · sin audio · subtítulos DEMO Video: recorre Tablero del equipo, abre OPS-043, cambia estado en Mis tareas y muestra el aviso. El archivo final reemplaza este marco.",
+      "comment": "Sin título ni texto - solo video en autoplay.",
+      "createdAt": "2026-11-26T13:20:20.121Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T13:20:34.714Z",
+      "resolvedAt": "2026-11-26T13:20:47.651Z",
+      "resolution": "Botón en mayúscula inicial y aside reducido a solo video en autoplay."
+    }
+  ]
+}

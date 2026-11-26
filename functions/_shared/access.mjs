@@ -1,7 +1,7 @@
 // Shared helpers for the access API: origin checks, token handling, cookies,
 // session lookup and the team membership queries.
 
-import { mailConfigured, sendLoginLink } from './mail.mjs';
+import { mailConfigured, sendLoginLink, sendInvitationLink } from './mail.mjs';
 
 export const SESSION_COOKIE = '__Host-board_session';
 export const LOGIN_TTL_MS = 15 * 60 * 1000;
@@ -101,8 +101,10 @@ const ISSUE_CHALLENGE = `
 
 // All links share the same expiry, recipient cooldown and atomic redemption.
 // Provisioning an email never grants a session or membership; the recipient
-// has to prove control of the address by redeeming the link.
-export async function issueLoginLink(env, { email, bootstrap = false, waitUntil }) {
+// has to prove control of the address by redeeming the link. An optional
+// `context` ({nombre, mensaje, equipoNombre, invitaPor}) switches the delivery
+// to the invitation email; without it the plain login email goes out unchanged.
+export async function issueLoginLink(env, { email, bootstrap = false, waitUntil, context }) {
   if (!mailConfigured(env)) return;
   const now = Date.now();
   const issuedAt = new Date(now).toISOString();
@@ -123,7 +125,9 @@ export async function issueLoginLink(env, { email, bootstrap = false, waitUntil 
   if (result.meta.changes !== 1) return;
 
   const link = `${appOrigin(env)}/acceso#token=${token}`;
-  const delivery = sendLoginLink(env, { to: email, link, idempotencyKey: challengeId }).catch(() => undefined);
+  const delivery = context
+    ? sendInvitationLink(env, { to: email, link, idempotencyKey: challengeId, ...context }).catch(() => undefined)
+    : sendLoginLink(env, { to: email, link, idempotencyKey: challengeId }).catch(() => undefined);
   if (typeof waitUntil === 'function') waitUntil(delivery);
   else await delivery;
 }

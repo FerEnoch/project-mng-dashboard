@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "02-equipos-compacto.html",
+  "handoffs": {
+    "02-equipos-compacto.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-26T13:08:09.168Z",
+      "startedAt": "2026-11-26T13:08:28.142Z",
+      "implementedAt": "2026-11-26T13:10:20.165Z",
+      "previewUrl": "http://127.0.0.1:4173/"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Cuenta y equipos por pestañas — Menú de usuario</title>
+<style>
+:root{--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#5535b7;--tint:#f0ebfc;--ground:#f6f6f9;color-scheme:light;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}
+.topbar{min-height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:12px 28px}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}
+.mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
+.trigger{margin-left:auto;display:flex;align-items:center;gap:9px;border:1px solid #cfc7e6;background:#faf8ff;border-radius:999px;padding:6px 12px 6px 6px;min-height:48px;cursor:pointer}
+.mini-avatar{width:36px;height:36px;border-radius:50%;background:#eeedf3;color:#474451;display:grid;place-items:center;font-size:12px;font-weight:750}
+.stage{max-width:1140px;margin:0 auto;padding:40px 28px 80px;display:grid;grid-template-columns:1fr 420px;gap:32px;align-items:start}
+.demo-note{font-size:13px;color:var(--muted)}
+.demo-note h1{font-size:30px;letter-spacing:-1px;margin:6px 0 10px;color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgb(32 33 42/16%);overflow:hidden}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#f6f5f8;border-bottom:1px solid var(--line);padding:6px;gap:6px}
+.tabs button{border:0;border-radius:9px;padding:10px;min-height:44px;font:inherit;font-weight:700;font-size:13px;color:var(--muted);cursor:pointer;background:none}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgb(32 33 42/10%);border:1px solid var(--line)}
+.panel{padding:18px}
+.avatar-row{display:flex;gap:14px;align-items:center}
+.avatar{width:72px;height:72px;border-radius:50%;background:#eeedf3;border:2px dashed #b9aede;display:grid;place-items:center;font-weight:750;font-size:22px;color:#474451;flex-shrink:0}
+.avatar-row strong{display:block;font-size:15px}
+.avatar-row small{color:var(--muted);font-size:12px;display:block}
+.upload{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.upload button{border:1px solid #92929f;border-radius:7px;background:#fff;padding:9px 12px;min-height:44px;cursor:pointer;font:inherit;font-size:13px;font-weight:650}
+.upload button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.upload button[disabled]{opacity:.55;cursor:not-allowed}
+.field{margin:14px 0 0}
+.field label{display:block;font-size:12px;font-weight:650;margin-bottom:6px}
+.field input,.field select{width:100%;min-height:44px;border:1px solid #92929f;border-radius:7px;padding:9px 11px;font:inherit;background:#fff}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
+.switch small{display:block;color:var(--muted)}
+.pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--tint);border:1px solid #d1c5f1;color:#4f309e;white-space:nowrap}
+.team-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.team-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;min-height:50px;cursor:pointer;font:inherit;text-align:left}
+.team-list button[aria-current="true"]{border-color:var(--accent);background:var(--tint)}
+.signout{width:100%;margin-top:12px;border:0;background:none;color:#8c1d1d;font-weight:700;padding:12px;border-radius:9px;cursor:pointer;min-height:44px}
+.signout:hover{background:#fce9e8}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:960px){.stage{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
+<button class="trigger" aria-expanded="true" aria-label="Tu cuenta y tu equipo, abierto"><span class="mini-avatar" aria-hidden="true">VR</span>Valentina Ruiz<span aria-hidden="true">▾</span></button></header>
+<div class="stage">
+<div class="demo-note"><p style="text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750">Dirección C · Cuenta y equipos</p>
+<h1>El settings ya tiene casa.</h1>
+<p>Dos pestañas: <strong>Cuenta</strong> (avatar + nombre + avisos, hoy con controles “Próximamente”) y <strong>Equipos</strong> (cambio rápido). Tradeoff: un clic más hoy, cero rediseño cuando actives Ajustes.</p>
+<p>Probá las pestañas en el prototipo: es interactivo.</p></div>
+<section class="card" aria-label="Menú de usuario con pestañas de cuenta y equipos">
+<div class="tabs" role="tablist" aria-label="Secciones del menú">
+<button role="tab" id="tab-cuenta" aria-selected="true" aria-controls="panel-cuenta">Cuenta</button>
+<button role="tab" id="tab-equipos" aria-selected="false" aria-controls="panel-equipos" tabindex="-1">Equipos · 3</button>
+</div>
+<div class="panel" role="tabpanel" id="panel-cuenta" aria-labelledby="tab-cuenta">
+<div class="avatar-row"><div class="avatar" role="img" aria-label="Avatar de Valentina Ruiz, imagen de relleno con iniciales">VR</div>
+<div><strong>Valentina Ruiz</strong><small>valentina.ruiz@estudionorte.com</small><small>Coordinación · Operaciones de clientes</small></div></div>
+<div class="upload"><button type="button" class="primary" disabled title="Disponible con Ajustes">Subir foto</button><button type="button" disabled title="Disponible con Ajustes">Quitar</button><span class="pill">Relleno por ahora</span></div>
+<p class="hint">Hoy ves iniciales. Con Ajustes, acá se sube la foto (JPG/PNG, recorte circular) y se guarda en tu perfil.</p>
+<div class="field"><label for="nombre">Nombre visible</label><input id="nombre" value="Valentina Ruiz" disabled aria-describedby="h-nombre"><p class="hint" id="h-nombre">Se usa en todos tus equipos. Editable en Ajustes.</p></div>
+<div class="switch"><div><strong style="font-size:13px">Avisos por email</strong><small>Cuando te asignen una tarea</small></div><span class="pill">Próximamente</span></div>
+<div class="switch"><div><strong style="font-size:13px">Vista inicial</strong><small>Mis tareas · Equipo · Avisos</small></div><span class="pill">Próximamente</span></div>
+<button class="signout" type="button">Cerrar sesión</button>
+</div>
+<div class="panel" role="tabpanel" id="panel-equipos" aria-labelledby="tab-equipos" hidden>
+<ul class="team-list">
+<li><button type="button" aria-current="true"><span><strong>Operaciones de clientes</strong><br><small style="color:var(--muted)">Actual · Coordinación · 8 tareas</small></span><span aria-hidden="true" style="color:var(--accent);font-weight:800">✓</span></button></li>
+<li><button type="button" aria-current="false"><span><strong>Tesorería</strong><br><small style="color:var(--muted)">Integrante · 3 tareas</small></span><span aria-hidden="true" style="color:var(--muted)">→</span></button></li>
+<li><button type="button" aria-current="false"><span><strong>Obra Balcarce</strong><br><small style="color:var(--muted)">Integrante · 12 tareas</small></span><span aria-hidden="true" style="color:var(--muted)">→</span></button></li>
+</ul>
+<p class="hint">Crear un equipo e integrantes siguen en sus lugares actuales; no se pierden.</p>
+<button class="signout" type="button">Cerrar sesión</button>
+</div>
+</section>
+</div>
+<script>
+const t1=document.getElementById('tab-cuenta'),t2=document.getElementById('tab-equipos');
+const p1=document.getElementById('panel-cuenta'),p2=document.getElementById('panel-equipos');
+function sel(which){const a=which==='c';t1.setAttribute('aria-selected',a);t2.setAttribute('aria-selected',!a);t1.tabIndex=a?0:-1;t2.tabIndex=a?-1:0;p1.hidden=!a;p2.hidden=a;}
+t1.addEventListener('click',()=>{sel('c');t1.focus();});
+t2.addEventListener('click',()=>{sel('e');t2.focus();});
+</script>
+</body>
+</html>

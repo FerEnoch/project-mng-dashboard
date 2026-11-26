@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5535b7">
+<title>Norte · Portada producto directo</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#5535b7;--tint:#f0ebfc;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere}
+a{color:var(--accent)}button,a.btn{font:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:#fff;color:var(--accent);transform:translateY(-180%);z-index:5;border-radius:7px}
+.skip:focus{transform:none}
+.top{min-height:72px;padding:16px 40px;display:flex;align-items:center;gap:24px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.6px;font-weight:750}
+.mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
+.ws{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted);margin-right:auto}
+.ws strong{color:var(--ink)}
+.toplink{font-size:13px;font-weight:650}
+main{max-width:1280px;margin:auto;padding:56px 40px 64px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:start}
+.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750;color:var(--muted);margin:0}
+h1{font-size:48px;line-height:1.05;letter-spacing:-1.5px;margin:10px 0 14px;font-weight:750;max-width:14ch}
+.sub{font-size:17px;color:var(--muted);line-height:1.6;margin:0 0 24px;max-width:44ch}
+.cta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:7px;border:1px solid #92929f;background:#fff;color:var(--ink);text-decoration:none;font-weight:650;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#442893}
+.micro{font-size:12px;color:var(--muted);margin:12px 0 0}
+.proof{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:22px 0 0}
+.proof li{font-size:12px;color:var(--muted);border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px}
+.proof strong{color:var(--ink)}
+.preview{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.sample{font-size:11px;font-weight:700;color:#514d61;background:#eae8f0;border-radius:4px;padding:5px 9px;white-space:nowrap}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:0}
+.rows{padding:8px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-bottom:1px solid #e8e8ef;font-size:13px}
+.row:last-child{border-bottom:0}
+.row.sel{background:var(--tint);box-shadow:inset 3px 0 var(--accent)}
+.tid{display:block;font-size:10px;color:var(--muted);letter-spacing:.7px}
+.prio{font-size:11px;font-weight:650;border-radius:999px;padding:2px 8px;border:1px solid var(--line);white-space:nowrap}
+.prio.alta{color:#8f272c;background:#fce9e8;border-color:#f1c6c5}
+.prio.media{color:#754614;background:#fff2d6;border-color:#ebd19a}
+.prio.baja{color:#275c49;background:#e8f5ef;border-color:#c7e5d7}
+.side{border-left:1px solid #eeeef3;padding:18px 16px;border-top:3px solid var(--accent)}
+.side h2{font-size:17px;margin:8px 0 6px;line-height:1.35}
+.side p{font-size:13px;color:var(--muted);margin:0 0 12px}
+.facts{font-size:12px;display:grid;gap:6px;margin:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0}
+.foot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px}
+.card h2{font-size:15px;margin:0 0 6px}
+.card p{font-size:13px;color:var(--muted);margin:0}
+@media(max-width:900px){
+.top{padding:16px 20px}.ws{display:none}
+main{padding:32px 20px 56px}
+.hero{grid-template-columns:minmax(0,1fr);gap:28px}
+h1{font-size:36px}
+.board{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}
+.foot{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top">
+<div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
+<p class="ws"><strong>Estudio Norte</strong> / Operaciones de clientes</p>
+<a class="toplink" href="./acceso">Entrar por email</a>
+</header>
+<main id="contenido">
+<div class="hero">
+<div>
+<p class="eyebrow">Tablero de tareas en español</p>
+<h1>Todo el equipo a la vista. Cada tarea, con su responsable.</h1>
+<p class="sub">Coordiná Operaciones de clientes sin planillas: nueve tareas reales, prioridades Alta, Media y Baja, y detalle con contexto para decidir rápido.</p>
+<div class="cta-row">
+<a class="btn primary" href="./">Abrir el tablero de ejemplo</a>
+<a class="btn" href="./acceso">Entrá por email o creá un equipo</a>
+</div>
+<p class="micro">Sin contraseña · Demo local con datos ficticios del 14 OCT 2026 · Los cambios se pierden al recargar.</p>
+<ul class="proof" aria-label="Lo que incluye">
+<li><strong>Mis tareas</strong> · 2 asignadas</li>
+<li><strong>Tablero del equipo</strong> · 9 tareas</li>
+<li><strong>Avisos</strong> · asignaciones</li>
+</ul>
+</div>
+<div class="preview" aria-label="Vista previa del tablero">
+<div class="preview-bar"><span>Tareas del equipo · Operaciones de clientes</span><span class="sample">DEMO · 14 OCT 2026</span></div>
+<div class="board">
+<div class="rows">
+<div class="row sel"><span>Renovar inventario de depósito<span class="tid">OPS-041 · Paula · vence 18 oct</span></span><span class="prio alta">Alta</span></div>
+<div class="row"><span>Presupuesto de imprenta<span class="tid">OPS-043 · Santiago · en revisión</span></span><span class="prio media">Media</span></div>
+<div class="row"><span>Actualizar lista de precios<span class="tid">OPS-046 · Julián · por hacer</span></span><span class="prio baja">Baja</span></div>
+</div>
+<div class="side">
+<p class="eyebrow">Detalle</p>
+<h2>Renovar inventario de depósito</h2>
+<p>Paula cuenta cajas por pasillo y marca faltantes. Coordinación aprueba la compra.</p>
+<dl class="facts"><div><dt>Responsable</dt><dd>Paula · Integrante</dd></div><div><dt>Estado</dt><dd>En curso</dd></div></dl>
+</div>
+</div>
+</div>
+</div>
+<div class="foot">
+<section class="card"><h2>Mis tareas primero</h2><p>En celular abrís directo tus 2 asignaciones. En escritorio partís del tablero completo.</p></section>
+<section class="card"><h2>Acceso por email</h2><p>Pedís un enlace, lo confirmás en este dispositivo y elegís tu equipo. Sin contraseña.</p></section>
+<section class="card"><h2>Roles claros</h2><p>Coordinación crea y asigna. Integrantes actualizan el estado de lo asignado.</p></section>
+</div>
+</main>
+</body>
+</html>

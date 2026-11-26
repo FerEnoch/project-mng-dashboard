@@ -1,36 +1,39 @@
-// Assignment notices: the in-app inbox of every member.
+// Assignment and edit notices: the in-app inbox of every member.
 //
-// A notice is written when a task is assigned or reassigned to somebody. The
-// email is sent in the background and never blocks saving the task; if it
-// fails, the notice is still there.
+// A notice is written when a task is assigned, reassigned or edited. Notices
+// are ephemeral: opening one deletes it, and the inbox only lists what the
+// member has not seen yet. The email is sent in the background and never
+// blocks saving the task; if it fails, the notice is still there.
 
 import { json, isSameOrigin, readJson, readSession, randomToken } from './access.mjs';
 
-export async function crearAviso(env, { userId, actorId, teamId, task }) {
+export async function crearAviso(env, { userId, actorId, teamId, task, kind = 'asignacion' }) {
   if (!userId || userId === actorId) return null;
   const id = `AVS-${randomToken(5).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
-  const title = `Te asignaron la tarea ${task.id}`;
+  const title = `${kind === 'edicion' ? 'Editaron' : 'Te asignaron'} la tarea ${task.id}`;
   const body = task.title;
   const now = new Date().toISOString();
   await env.DB
     .prepare(
       `INSERT INTO notices (id, user_id, team_id, task_id, kind, title, body, read_at, created_at)
-       VALUES (?, ?, ?, ?, 'asignacion', ?, ?, NULL, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`
     )
-    .bind(id, userId, teamId, task.id, title, body, now)
+    .bind(id, userId, teamId, task.id, kind, title, body, now)
     .run();
-  return { id, title, body, taskId: task.id, userId, teamId, createdAt: now };
+  return { id, title, body, taskId: task.id, userId, teamId, kind, createdAt: now };
 }
 
 export async function listarAvisos({ request, env }) {
   const session = await readSession(request, env);
   if (!session) return json({ ok: false, error: 'Sesión inválida o vencida.' }, 401);
+  // Only unseen notices: opening one removes it, and a legacy read notice
+  // no longer belongs in the inbox.
   const result = await env.DB
     .prepare(
       `SELECT n.id, n.task_id, n.title, n.body, n.read_at, n.created_at, n.team_id, t.title AS task_title
        FROM notices n
        JOIN tasks t ON t.id = n.task_id
-       WHERE n.user_id = ?
+       WHERE n.user_id = ? AND n.read_at IS NULL
        ORDER BY n.created_at DESC, n.id`
     )
     .bind(session.user_id)
@@ -68,5 +71,20 @@ export async function marcarAvisoLeido({ request, env, params }) {
       .first();
     if (!existing) return json({ ok: false, error: 'Aviso no encontrado.' }, 404);
   }
+  return json({ ok: true });
+}
+
+// Opening a notice removes it: the inbox is a "not seen yet" signal, not an
+// archive. Nobody can delete another member's notice.
+export async function eliminarAviso({ request, env, params }) {
+  if (!isSameOrigin(request, env)) return json({ ok: false, error: 'Origen no permitido.' }, 403);
+  const session = await readSession(request, env);
+  if (!session) return json({ ok: false, error: 'Sesión inválida o vencida.' }, 401);
+
+  const result = await env.DB
+    .prepare('DELETE FROM notices WHERE id = ? AND user_id = ?')
+    .bind(String(params.aviso ?? ''), session.user_id)
+    .run();
+  if (result.meta.changes === 0) return json({ ok: false, error: 'Aviso no encontrado.' }, 404);
   return json({ ok: true });
 }

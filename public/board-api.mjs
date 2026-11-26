@@ -91,7 +91,7 @@ export function rememberSessionTeam(session, teamId, storage) {
 }
 
 export function teamBoardUrl(teamId) {
-  return `./?${new URLSearchParams({ vista: 'mis-tareas', equipo: teamId })}`;
+  return `./tablero?${new URLSearchParams({ vista: 'mis-tareas', equipo: teamId })}`;
 }
 
 export async function createApiBoard(width, { equipo, member, sessionGuard = createSessionGuard(member.id) }) {
@@ -143,6 +143,24 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
     return { ok: true, message: payload.mensaje };
   }
 
+  async function updateProfile(nombreVisible) {
+    const access = await sessionGuard.revalidate();
+    if (sessionGuard.changed) return { ok: false, sessionChanged: true };
+    if (access !== 'current') return { ok: false, message: 'No pudimos verificar tu sesión. Probá de nuevo.' };
+    const response = await fetch('/api/perfil', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ nombreVisible })
+    });
+    if (response.status === 403) await sessionGuard.revalidate();
+    const payload = await response.json().catch(() => ({}));
+    if (sessionGuard.changed) return { ok: false, sessionChanged: true };
+    if (!response.ok) return { ok: false, message: payload.error ?? 'No pudimos guardar el cambio. Probá de nuevo.' };
+    state.me.name = payload.nombre;
+    return { ok: true, nombre: payload.nombre };
+  }
+
   async function writeTask(path, method, fields, fallback) {
     const access = await sessionGuard.revalidate();
     if (sessionGuard.changed) return { ok: false, sessionChanged: true };
@@ -172,17 +190,42 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!response.ok || !Array.isArray(payload.integrantes)) {
         return { ok: false, message: payload.error ?? 'No pudimos cargar los responsables. Cerrá el formulario y probá de nuevo.' };
       }
-      return { ok: true, members: payload.integrantes };
+      // Pending invitees only exist for coordination; the server omits the
+      // field entirely for integrantes.
+      return { ok: true, members: payload.integrantes, pendientes: payload.pendientes ?? [] };
     },
     inviteMember: fields => mutateRoster('POST', fields),
     changeMemberRole: fields => mutateRoster('PATCH', fields),
     removeMember: id => mutateRoster('DELETE', { id }),
+    updateProfile,
     async createTask(fields) {
       const result = await writeTask(`${teamPath}/tareas`, 'POST', fields, 'No pudimos guardar la tarea. Probá de nuevo.');
       if (!result.ok) return result;
       const created = toTask(result.payload.tarea, state.team.id);
       state.tasks.push(created);
       return { ok: true, id: created.id, message: `Tarea ${created.id} creada.` };
+    },
+    // Coordinator edit: saves through the existing PATCH and refreshes the
+    // stored task so the board reflects the change without a reload.
+    async editTask(id, fields) {
+      const result = await writeTask(`${teamPath}/tareas/${encodeURIComponent(id)}`, 'PATCH', fields, 'No se pudo actualizar la tarea.');
+      if (!result.ok) return result;
+      const updated = toTask(result.payload.tarea, state.team.id);
+      state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
+      return { ok: true, id: updated.id, message: `Tarea ${id} actualizada.` };
+    },
+    // Coordination clears tasks off the team board in any status (D1). The
+    // client guard mirrors the server rules so a refused delete never leaves
+    // the page; a successful delete refreshes the board without a reload.
+    async deleteTask(id) {
+      const task = teamTasks().find((item) => item.id === id);
+      if (!task) return { ok: false, message: 'No se encontró la tarea en este equipo.' };
+      if (state.team.role !== 'coordinador') return { ok: false, message: 'Sólo la coordinación puede eliminar tareas.' };
+      const result = await writeTask(`${teamPath}/tareas/${encodeURIComponent(id)}`, 'DELETE', undefined, 'No se pudo eliminar la tarea.');
+      if (!result.ok) return result;
+      state.tasks = state.tasks.filter((item) => item.id !== id);
+      if (state.selectedTaskId === id) state.selectedTaskId = null;
+      return { ok: true, message: `Tarea ${id} eliminada del tablero.` };
     },
     snapshot: () => structuredClone(state),
     visibleTasks: () => structuredClone(visible()),
@@ -198,34 +241,45 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       state.selectedTaskId = id;
       return true;
     },
+    // "Ver en mis tareas": checks the target view instead of the current one,
+    // so the guard never blocks a task you own and never forces a foreign
+    // task into My tasks. Works on desktop detail and mobile cards.
+    openMyTask(id) {
+      if (!teamTasks().some((task) => task.id === id && task.ownerId === state.me.id)) return false;
+      state.view = 'my';
+      state.selectedTaskId = id;
+      return true;
+    },
     openAssignment() {},
     async openNotice(noticeId) {
       const target = state.notices.find((notice) => notice.id === noticeId);
       if (!target) return;
-      if (!target.leido) {
-        let confirmed = false;
-        try {
-          const response = await fetch(`/api/avisos/${encodeURIComponent(target.id)}/leido`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({})
-          });
-          confirmed = response.ok;
-        } catch {
-          confirmed = false;
-        }
-        if (!confirmed) return;
-        target.leido = true;
-        state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
+      // Notices are ephemeral: opening one removes it instead of marking it
+      // read. The inbox only keeps what the member has not seen yet.
+      let confirmed = false;
+      try {
+        const response = await fetch(`/api/avisos/${encodeURIComponent(target.id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        confirmed = response.ok;
+      } catch {
+        confirmed = false;
       }
+      if (!confirmed) return;
+      state.notices = state.notices.filter((notice) => notice.id !== noticeId);
+      state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
       state.view = 'my';
       state.selectedTaskId = target.taskId;
     },
+    // S3/P1: coordination can move any task from the team board; an assignee
+    // still only updates the tasks assigned to them. The server re-checks both.
     async updateStatus(id, status) {
       const task = teamTasks().find((item) => item.id === id);
       if (!task) return { ok: false, message: 'No se encontró la tarea en este equipo.' };
-      if (task.ownerId !== state.me.id) return { ok: false, message: 'Sólo podés actualizar las tareas que tenés asignadas.' };
+      if (task.ownerId !== state.me.id && state.team.role !== 'coordinador') {
+        return { ok: false, message: 'Sólo podés actualizar las tareas que tenés asignadas.' };
+      }
       const estado = ESTADO_POR_ETIQUETA[status];
       if (!estado) return { ok: false, message: 'Elegí un estado válido.' };
       const result = await writeTask(`${teamPath}/tareas/${encodeURIComponent(id)}`, 'PATCH', { estado }, 'No se pudo actualizar la tarea.');

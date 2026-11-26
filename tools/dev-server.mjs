@@ -2,6 +2,8 @@
 // Functions on one origin, backed by Node's built-in SQLite instead of D1.
 //
 //   node tools/dev-server.mjs
+//   http://127.0.0.1:8788/          portada
+//   http://127.0.0.1:8788/tablero  tablero de tareas
 //   http://127.0.0.1:8788/acceso
 //
 // Emails are not sent: the link that would have been emailed is printed in
@@ -16,9 +18,9 @@ import { createTestD1 } from './sqlite-d1.mjs';
 import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js';
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
-import { listarEquipos, crearEquipo, verEquipo, listarIntegrantes, invitarIntegrante, cambiarRolIntegrante, quitarIntegrante } from '../functions/_shared/equipos.mjs';
-import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
-import { listarAvisos, marcarAvisoLeido } from '../functions/_shared/avisos.mjs';
+import { listarEquipos, crearEquipo, verEquipo, actualizarPerfil, listarIntegrantes, invitarIntegrante, cambiarRolIntegrante, quitarIntegrante } from '../functions/_shared/equipos.mjs';
+import { listarTareas, crearTarea, actualizarTarea, eliminarTarea } from '../functions/_shared/tareas.mjs';
+import { listarAvisos, marcarAvisoLeido, eliminarAviso } from '../functions/_shared/avisos.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
@@ -33,7 +35,8 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.webm': 'video/webm'
 };
 
 const db = createTestD1(SCHEMA);
@@ -93,15 +96,19 @@ function matchRoute(method, pathname) {
   if (method === 'POST' && pathname === '/api/acceso/salir') return { handler: salir, params: {} };
   if (method === 'GET' && pathname === '/api/equipos') return { handler: listarEquipos, params: {} };
   if (method === 'POST' && pathname === '/api/equipos') return { handler: crearEquipo, params: {} };
+  if (method === 'PATCH' && pathname === '/api/perfil') return { handler: actualizarPerfil, params: {} };
   if (method === 'GET' && pathname === '/api/avisos') return { handler: listarAvisos, params: {} };
   const leido = pathname.match(/^\/api\/avisos\/([^/]+)\/leido$/);
   if (method === 'POST' && leido) return { handler: marcarAvisoLeido, params: { aviso: decodeURIComponent(leido[1]) } };
+  const aviso = pathname.match(/^\/api\/avisos\/([^/]+)$/);
+  if (method === 'DELETE' && aviso) return { handler: eliminarAviso, params: { aviso: decodeURIComponent(aviso[1]) } };
   const tasks = pathname.match(/^\/api\/equipos\/([^/]+)\/tareas(?:\/([^/]+))?$/);
   if (tasks) {
     const params = { equipo: decodeURIComponent(tasks[1]), tarea: tasks[2] ? decodeURIComponent(tasks[2]) : undefined };
     if (method === 'GET' && !params.tarea) return { handler: listarTareas, params };
     if (method === 'POST' && !params.tarea) return { handler: crearTarea, params };
     if (method === 'PATCH' && params.tarea) return { handler: actualizarTarea, params };
+    if (method === 'DELETE' && params.tarea) return { handler: eliminarTarea, params };
   }
   const members = pathname.match(/^\/api\/equipos\/([^/]+)\/integrantes$/);
   if (members) {
@@ -134,7 +141,8 @@ async function readBody(req) {
 }
 
 async function serveStatic(pathname, res) {
-  const relative = pathname === '/' ? '/index.html' : pathname === '/acceso' ? '/acceso.html' : pathname;
+  const cleanPaths = { '/': '/index.html', '/tablero': '/tablero.html', '/acceso': '/acceso.html' };
+  const relative = cleanPaths[pathname] ?? pathname;
   const target = join(PUBLIC_DIR, normalize(relative).replace(/^(\.\.[/\\])+/, ''));
   if (!target.startsWith(PUBLIC_DIR) || !existsSync(target)) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
@@ -177,7 +185,8 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   const origin = `http://127.0.0.1:${server.address().port}`;
   if (!process.env.APP_ORIGIN) env.APP_ORIGIN = origin;
-  console.log(`[dev] Tablero local en ${origin}/`);
-  console.log(`[dev] Acceso en        ${origin}/acceso`);
+  console.log(`[dev] Portada en        ${origin}/`);
+  console.log(`[dev] Tablero en        ${origin}/tablero`);
+  console.log(`[dev] Acceso en         ${origin}/acceso`);
   console.log('[dev] Integrante de prueba: valentina.ruiz@ejemplo.com');
 });

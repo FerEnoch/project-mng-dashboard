@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Perfil primero — Menú de usuario</title>
+<style>
+:root{--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#5535b7;--tint:#f0ebfc;--ground:#f6f6f9;color-scheme:light;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}
+.topbar{min-height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:12px 28px}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}
+.mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
+.trigger{margin-left:auto;display:flex;align-items:center;gap:9px;border:1px solid #cfc7e6;background:#faf8ff;border-radius:999px;padding:6px 12px 6px 6px;min-height:48px;cursor:pointer}
+.mini-avatar{width:36px;height:36px;border-radius:50%;background:#eeedf3;color:#474451;display:grid;place-items:center;font-size:12px;font-weight:750}
+.stage{max-width:1100px;margin:0 auto;padding:40px 28px 80px;display:grid;grid-template-columns:1fr 380px;gap:32px;align-items:start}
+.demo-note{font-size:13px;color:var(--muted)}
+.demo-note h1{font-size:30px;letter-spacing:-1px;margin:6px 0 10px;color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgb(32 33 42/16%);overflow:hidden}
+.profile{padding:22px 22px 16px;display:flex;gap:16px;align-items:flex-start}
+.avatar-wrap{display:grid;justify-items:center;gap:8px}
+.avatar{width:64px;height:64px;border-radius:50%;background:#eeedf3;border:1px solid var(--line);display:grid;place-items:center;color:#474451;font-weight:750;font-size:20px}
+.avatar-hint{font-size:11px;color:var(--muted);border:1px dashed #bfb7d8;border-radius:999px;padding:3px 9px;background:#faf8ff}
+.who{min-width:0}
+.who strong{display:block;font-size:16px}
+.who .mail{display:block;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.role{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid #d1c5f1;background:var(--tint);color:#4f309e}
+.team{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);background:#f5f3f8;color:#514b60}
+.section{padding:6px 12px 12px}
+.section h2{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:10px 10px 8px}
+.team-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.team-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;min-height:48px;cursor:pointer;font:inherit;text-align:left}
+.team-list button[aria-current="true"]{border-color:var(--accent);background:var(--tint)}
+.team-list small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.check{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+.actions{list-style:none;margin:6px 0 0;padding:6px;border-top:1px solid var(--line);display:grid}
+.actions a,.actions button{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:600;background:none;border:0;cursor:pointer;min-height:44px;width:100%;text-align:left}
+.actions a:hover,.actions button:hover{background:#f7f4fd}
+.ico{width:28px;height:28px;border-radius:8px;background:#f0edf5;display:grid;place-items:center;flex-shrink:0;font-size:14px}
+.soon{margin-left:auto;font-size:10.5px;font-weight:700;color:#4f309e;background:var(--tint);border:1px solid #d1c5f1;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.preview{margin:0 10px 6px;border:1px dashed #c4b6e6;background:#fbfaff;border-radius:10px;padding:10px 12px;font-size:12px;color:#51456e}
+.preview strong{display:block;font-size:12px;margin-bottom:2px}
+.signout{margin:6px;border-top:1px solid var(--line);padding-top:6px}
+.signout button{width:100%;border:0;background:none;color:#8c1d1d;font-weight:700;display:flex;gap:10px;align-items:center;padding:12px 10px;border-radius:9px;cursor:pointer;min-height:44px}
+.signout button:hover{background:#fce9e8}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:900px){.stage{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
+<button class="trigger" aria-expanded="true" aria-label="Tu cuenta y tu equipo, abierto"><span class="mini-avatar" aria-hidden="true">VR</span>Valentina Ruiz<span aria-hidden="true">▾</span></button></header>
+<div class="stage">
+<div class="demo-note"><p style="text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750">Dirección A · Perfil primero</p>
+<h1>Tu cara antes que tus equipos.</h1>
+<p>El card abre con identidad (avatar grande + email + rol) y deja Ajustes anunciado como “Próximamente” con su contenido futuro ya esbozado. Tradeoff: card más alto, pero nadie duda de qué cuenta está activa.</p>
+<p><strong>Idea de settings ya contemplada:</strong> avatar con imagen de relleno hoy y botón de subida deshabilitado, para cablear después sin rediseñar.</p></div>
+<section class="card" aria-label="Menú de usuario, dirección perfil primero">
+<div class="profile">
+<div class="avatar-wrap"><div class="avatar" role="img" aria-label="Avatar de Valentina Ruiz, imagen de relleno con iniciales VR">VR</div><span class="avatar-hint">Relleno · subida pronto</span></div>
+<div class="who"><strong>Valentina Ruiz</strong><span class="mail">valentina.ruiz@estudionorte.com</span>
+<div class="badges"><span class="role">Coordinación</span><span class="team">Operaciones de clientes</span></div></div>
+</div>
+<div class="section"><h2>Tus equipos</h2>
+<ul class="team-list">
+<li><button type="button" aria-current="true"><span><strong>Operaciones de clientes</strong><small>8 tareas · 5 integrantes</small></span><span class="check" aria-hidden="true">✓</span></button></li>
+<li><button type="button" aria-current="false"><span><strong>Tesorería</strong><small>3 tareas · Integrante</small></span><span aria-hidden="true" style="color:var(--muted)">→</span></button></li>
+<li><button type="button" aria-current="false"><span><strong>Obra Balcarce</strong><small>12 tareas · Integrante</small></span><span aria-hidden="true" style="color:var(--muted)">→</span></button></li>
+</ul></div>
+<ul class="actions">
+<li><a href="#ajustes"><span class="ico" aria-hidden="true">⚙</span>Ajustes<span class="soon">Próximamente</span></a></li>
+</ul>
+<p class="preview" id="ajustes"><strong>Ajustes (anticipo, no funcional aún)</strong>Avatar · Nombre visible · Avisos por email · Vista inicial (Mis tareas / Equipo / Avisos).</p>
+<ul class="actions">
+<li><a href="#"><span class="ico" aria-hidden="true">◉</span>Integrantes del equipo</a></li>
+<li><a href="#"><span class="ico" aria-hidden="true">＋</span>Crear un equipo</a></li>
+<li><a href="#"><span class="ico" aria-hidden="true">✉</span>Gestionar acceso</a></li>
+</ul>
+<div class="signout"><button type="button"><span aria-hidden="true">↩</span>Cerrar sesión</button></div>
+</section>
+</div>
+</body>
+</html>

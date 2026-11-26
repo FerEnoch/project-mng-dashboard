@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "ahgq1l2b",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > ul",
+      "excerpt": "OC Operaciones de clientes Actual · 8 tareas Coordinación ◉ TE Tesorería 3 tareas sin leer Integrante ◉ OB Obra Balcarce 12 tareas Integrante ◉",
+      "comment": "El grid este quedó innentendible",
+      "createdAt": "2026-11-26T11:23:55.788Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:23:55.817Z",
+      "resolvedAt": "2026-11-26T11:24:29.173Z",
+      "resolution": "Lista reordenada: botón Integrantes con etiqueta visible y rol dentro del subtítulo"
+    },
+    {
+      "id": "q5huziwe",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > ul > li:nth-of-type(1)",
+      "excerpt": "OC Operaciones de clientes Actual · Coordinación · 8 tareas Integrantes",
+      "comment": "El botón \"integrantes\" está demasiado grande y ceo sutil. Que sea un texto chico y acorde a la sutileza que estamos manejando. Evalua un svg+tooltip también para que ocupe menos lugar",
+      "createdAt": "2026-11-26T11:26:07.514Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:26:07.522Z",
+      "resolvedAt": "2026-11-26T11:26:30.460Z",
+      "resolution": "Integrantes como texto sutil 12px con icono SVG y tooltip, sin borde"
+    },
+    {
+      "id": "4yi5bbyn",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > ul > li:nth-of-type(1)",
+      "excerpt": "OC Operaciones de clientes Actual · Coordinación · 8 tareas Integrantes",
+      "comment": "No me gustan las dos columnas en la row.\nHacé 2 rows. El nombre del equipo arriba, lo demás, abajo. Las tareas e integrantes solo con íconos y flotante  explicativo  on hover.\nProximamente: agregar imagen de portada también para los proyectos",
+      "createdAt": "2026-11-26T11:33:03.902Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:33:03.918Z",
+      "resolvedAt": "2026-11-26T11:33:52.540Z",
+      "resolution": "Filas en 2 líneas con iconos y tooltip, y slot de portada reservado"
+    },
+    {
+      "id": "9xfgmmfp",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > p",
+      "excerpt": "Ajustes · próximamente. Foto de perfil, nombre visible y avisos por email viven tras el ⚙.",
+      "comment": "Solo pon un ícono de ajustes con un badge que diga \"proximamente\" - no listes features que todavía no existen",
+      "createdAt": "2026-11-26T11:33:47.687Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:33:47.715Z",
+      "resolvedAt": "2026-11-26T11:34:10.128Z",
+      "resolution": "Ajustes reducido a icono con badge Próximamente, sin listar features"
+    },
+    {
+      "id": "voq9k50e",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > ul > li:nth-of-type(1)",
+      "excerpt": "OC Operaciones de clientesActual 8 Coordinación",
+      "comment": "Excelente. Un poco más compacto (menos high)",
+      "createdAt": "2026-11-26T11:37:29.249Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:38:24.172Z",
+      "resolvedAt": "2026-11-26T11:38:42.897Z",
+      "resolution": "Filas de equipo más compactas; Ajustes con más presencia y badge al final"
+    },
+    {
+      "id": "n1b5dh9h",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > p",
+      "excerpt": "⚙ Ajustes Próximamente",
+      "comment": "Está un poco escondido. Un poquito más de high",
+      "createdAt": "2026-11-26T11:37:44.685Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:38:24.172Z",
+      "resolvedAt": "2026-11-26T11:38:42.897Z",
+      "resolution": "Filas de equipo más compactas; Ajustes con más presencia y badge al final"
+    },
+    {
+      "id": "06am8pxb",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > p",
+      "excerpt": "⚙ Ajustes Próximamente",
+      "comment": "separa el badge hasta el final de la row",
+      "createdAt": "2026-11-26T11:38:18.308Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T11:38:24.172Z",
+      "resolvedAt": "2026-11-26T11:38:42.897Z",
+      "resolution": "Filas de equipo más compactas; Ajustes con más presencia y badge al final"
+    },
+    {
+      "id": "a5e6b00j",
+      "file": "02-equipos-compacto.html",
+      "selector": "body > div > section > ul > li:nth-of-type(1) > div",
+      "excerpt": "8 Coordinación",
+      "comment": "3 columnas. \"coordinación\" en la primera, luego las tasks y los integrantes (con los svg como están)",
+      "createdAt": "2026-11-26T12:45:29.514Z",
+      "status": "resolved",
+      "sentAt": "2026-11-26T12:47:03.304Z",
+      "resolvedAt": "2026-11-26T12:47:31.184Z",
+      "resolution": "Subfila en 3 columnas: rol, tareas e integrantes, con SVGs intactos"
+    }
+  ]
+}

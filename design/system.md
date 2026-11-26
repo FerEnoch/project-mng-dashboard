@@ -21,7 +21,7 @@ Son literales del CSS, no propiedades personalizadas.
 | --- | --- | --- |
 | `#ffffff` (`white` / `#fff`) | Superficies, texto sobre violeta | `public/board.css` |
 | `#92929f` | Borde de botones y selectores | `public/board.css` |
-| `#442893` | Primaria al pasar el cursor | `public/board.css` |
+| `#442893` | Primaria al pasar el cursor (nota: `public/acceso.html` usa `#452a9a` en su `<style>` local) | `public/board.css` |
 | `#eeedf3` / `#474451` | Fondo y texto de avatar | `public/board.css` |
 | `#f0edf5` | Navegación al pasar el cursor | `public/board.css` |
 | `#eae8f0` / `#514d61` | Fondo y texto de etiqueta de muestra | `public/board.css` |
@@ -32,6 +32,15 @@ Son literales del CSS, no propiedades personalizadas.
 | `#f6f5f8` / `#51456e` | Fondo de aviso neutro y texto de aviso violeta | `public/board.css` |
 | `#c4b6e6` | Borde del enlace destacado | `public/board.css` |
 | `#fcfcfe` | Fondo del acceso al detalle en móvil | `public/board.css` |
+| `#8f272c` / `#fce9e8` / `#f1c6c5` | Prioridad Alta: texto, fondo y borde | `public/board.css` |
+| `#754614` / `#fff2d6` / `#ebd19a` | Prioridad Media: texto, fondo y borde | `public/board.css` |
+| `#275c49` / `#e8f5ef` / `#c7e5d7` | Prioridad Baja: texto, fondo y borde | `public/board.css` |
+| `#faf8ff` / `#cfc7e6` / `#ada0d5` | Fondo, borde y borde al pasar del selector de equipo | `public/board.css` |
+| `#f5f3f8` / `#514b60` / `#dfdce7` | Fondo, texto y borde del rol integrante | `public/board.css` |
+| `#23513d` / `#eff8f2` / `#bcdcc8` | Texto, fondo y borde de confirmación guardada | `public/board.css` |
+| `#8c1d1d` | Texto de cerrar sesión y error de acceso | `public/board.css` + `public/acceso.html` |
+| `#1c6b3a` | Texto de éxito en acceso | `public/acceso.html` |
+| `#fbfaff` | Fondo de input con foco visible | `public/board.css` |
 
 ## Tipografía
 
@@ -57,14 +66,20 @@ Son literales del CSS, no propiedades personalizadas.
 
 | Grupo | Valores | Uso | Fuente |
 | --- | --- | --- | --- |
-| Radios | `2px`, `4px`, `5px`, `6px`, `7px`, `8px`, `10px`, `50%` | Tarea, muestra, estado, selector, botón/aviso, marca, panel, avatar | `public/board.css` |
+| Radios | `2px`, `4px`, `5px`, `6px`, `7px`, `8px`, `10px`, `12px`, `50%`, `999px` | Tarea, muestra, estado, selector, botón/aviso, marca, panel, avatar, insignias de prioridad y rol | `public/board.css` |
 | Sombra | `inset 3px 0 var(--accent)` | Marca interna de fila seleccionada; sin sombra elevada en paneles | `public/board.css` |
+| Sombra | `0 1px 2px rgb(32 33 42 / 8%)`, `0 1px 2px rgb(32 33 42 / 10%)` | Elevación mínima de insignias de rol y prioridad | `public/board.css` |
+| Sombra | `0 3px 16px rgb(32 33 42 / 10%)` | Aviso flotante de tablero | `public/board.css` |
+| Sombra | `0 8px 30px rgb(32 33 42 / 16%)`, `0 8px 32px rgb(32 33 42 / 18%)` | Panel de cambio de equipo y diálogo de creación | `public/board.css` |
 
 ## Reglas de componentes
 
 - Encabezado blanco, marca Norte con la «n» de 31 × 31 en violeta y contexto discreto.
 - Panel blanco, borde de 1px y radio de `10px`; un borde violeta de 3px identifica el panel de detalle. Los avisos agrupados usan radio de `7px`.
-- Botón principal violeta con texto blanco; controles secundarios blancos y borde `#92929f`. Los botones parten de `44px` de alto; los selectores de formulario, de `46px`.
+- Botón principal violeta con texto blanco; controles secundarios blancos y borde `#92929f`. Los botones parten de `44px` de alto; los selectores de formulario, de `46px`. Hover primario `#442893` en tablero (`public/acceso.html` usa `#452a9a`: unificar al portar).
+- Prioridades con etiqueta explícita y borde propio: Alta `#8f272c` sobre `#fce9e8`, Media `#754614` sobre `#fff2d6`, Baja `#275c49` sobre `#e8f5ef`. Radio `999px`, sombra mínima.
+- Roles: integrante `#514b60` sobre `#f5f3f8`; coordinación `#4f309e` sobre `--tint` con borde `#d1c5f1`. No usar solo color para distinguir.
+- Selector de equipo: resumen `#faf8ff` con borde `#cfc7e6`, panel blanco con sombra `0 8px 30px`; confirmación guardada `#23513d` sobre `#eff8f2` con borde `#bcdcc8`.
 - Estados con etiqueta explícita sobre fondo neutro o violeta suave según corresponda. El borde tenue separa contenido, no identifica por sí solo un control.
 - Foco visible con borde `3px` violeta y separación `3px`. A `850px` se apilan las tarjetas y se simplifica el contexto; los prototipos conservan la etiqueta de simulación en móvil.
 - No agregar movimiento innecesario. Respetar `prefers-reduced-motion`.

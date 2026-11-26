@@ -45,24 +45,79 @@ const inviteForm = $('invite-form');
 let taskDraft = null;
 let switchingTeam = false;
 let rosterBusy = false;
+let inviteBusy = false;
+
+// S4: the value of the "Invitar un nuevo integrante" option in the
+// responsable selector. It never reaches the API as an assignee id.
+const INVITE_OPTION = 'invitar-nuevo-integrante';
+const taskInviteDialog = $('task-invite-dialog');
+const taskInviteForm = $('task-invite-form');
 
 $('create-priority').replaceChildren(...Object.entries(PRIORIDADES).map(([value, label]) => new Option(label, value, value === 'media')));
 
 const roleBadge = role => `<span class="role-badge" data-role="${escape(role)}">${roleLabel(role)}</span>`;
+
+const initialsOf = name => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase();
+const teamInitials = name => initialsOf(name) || '··';
+const TASKS_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 7.5h5M5.5 10h3"/></svg>';
+const MEMBERS_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/><circle cx="11.5" cy="6" r="2"/><path d="M11.8 9.6c1.9.2 3.2 1.3 3.2 2.9"/></svg>';
+const PENCIL_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.7a1.6 1.6 0 0 1 2.3 2.3L5.5 13l-3 .7.7-3 8-8z"/></svg>';
+const TRASH_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11"/><path d="M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5"/><path d="M4.2 4.5l.6 8a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4l.6-8"/><path d="M6.7 7.5v3.6M9.3 7.5v3.6"/></svg>';
+// Subtle per-status colors (S5): one class per task status, AA-readable.
+const STATUS_CLASS = { 'Por hacer': 'todo', 'En curso': 'progress', 'En revisión': 'review', 'Hecha': 'done', 'Cancelada': 'cancelled' };
+
+async function fillTeamTaskCounts(teamIds) {
+  const counts = await Promise.all(teamIds.map(async id => {
+    try {
+      const response = await fetch(`/api/equipos/${encodeURIComponent(id)}/tareas`, { credentials: 'same-origin' });
+      if (!response.ok) return null;
+      const payload = await response.json().catch(() => ({}));
+      return Array.isArray(payload.tareas) ? payload.tareas.length : null;
+    } catch {
+      return null;
+    }
+  }));
+  const options = $('switch-options');
+  teamIds.forEach((id, index) => {
+    const stat = options.querySelector(`[data-count-for="${CSS.escape(id)}"]`);
+    if (!stat) return;
+    const total = counts[index];
+    if (total === null) {
+      stat.title = 'No se pudieron cargar las tareas.';
+      return;
+    }
+    stat.title = total === 1 ? '1 tarea en este equipo' : `${total} tareas en este equipo`;
+    stat.lastElementChild.textContent = String(total);
+  });
+}
 
 function applySessionChrome() {
   if (demo) return;
   const { team, me } = board.snapshot();
   $('sample-workspace').hidden = $('sample-team-context').hidden = true;
   document.querySelector('.sample').hidden = true;
-  $('workspace-team').textContent = $('scope').textContent = team.name;
-  $('profile-name').textContent = me.name || 'Integrante';
-  $('profile-avatar').textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase();
-  $('profile-role').textContent = roleLabel(team.role);
-  $('profile-role').dataset.role = team.role;
-  $('board-note').innerHTML = '<strong>Datos reales de tu equipo.</strong> Las tareas y los cambios se guardan en el servidor y sólo los integrantes de tu equipo los ven.';
-  $('switch-options').innerHTML = session.equipos.map(item => `<li><button type="button" class="team-option" data-team="${escape(item.id)}"${item.id === team.id ? ' aria-current="true"' : ''}><strong>${escape(item.nombre)}</strong>${roleBadge(item.rol)}</button></li>`).join('');
+  const name = me.name || 'Integrante';
+  const initials = initialsOf(name);
+  $('scope').textContent = team.name;
+  $('profile-name').textContent = name;
+  $('profile-avatar').textContent = initials;
+  $('menu-avatar').textContent = initials;
+  $('menu-name').textContent = name;
+  $('menu-context').textContent = `${roleLabel(team.role)} · ${team.name}`;
+  $('board-note').innerHTML = '<strong>Datos reales de tu equipo.</strong> Solo los integrantes de tu equipo pueden ver las tareas asignadas.';
+  const currentId = team.id;
+  $('switch-options').innerHTML = session.equipos.map(item => {
+    const current = item.id === currentId;
+    return `<li class="menu-team"${current ? ' data-current="true"' : ''}>`
+      + `<button class="menu-team-main" type="button" data-team="${escape(item.id)}"${current ? ' aria-current="true"' : ''}>`
+      + `<span class="menu-team-cover" aria-hidden="true">${escape(teamInitials(item.nombre))}</span>`
+      + `<span class="menu-team-name">${escape(item.nombre)}${current ? '<span class="menu-now">Actual</span>' : ''}</span></button>`
+      + `<div class="menu-team-sub"><span class="menu-team-role">${escape(roleLabel(item.rol))}</span>`
+      + `<span class="menu-team-stat" data-count-for="${escape(item.id)}" title="Cargando tareas…">${TASKS_ICON}<span>–</span></span>`
+      + `<button class="menu-team-members" type="button" data-members="${escape(item.id)}" aria-label="Ver integrantes de ${escape(item.nombre)}" title="Ver integrantes">${MEMBERS_ICON}</button></div></li>`;
+  }).join('');
   teamSwitch.hidden = false;
+  void fillTeamTaskCounts(session.equipos.map(team => team.id));
 }
 
 teamSwitch.addEventListener('keydown', event => {
@@ -85,12 +140,79 @@ $('sign-out-board').addEventListener('click', async () => {
   window.location.href = './acceso';
 });
 
-$('switch-options').addEventListener('click', async event => {
-  const equipo = session?.equipos.find(team => team.id === event.target.closest('[data-team]')?.dataset.team);
-  if (!equipo || switchingTeam || taskDraft?.saving) return;
+const settingsDialog = $('settings-dialog');
+const settingsForm = $('settings-form');
+const settingsName = $('settings-name');
+const settingsStatus = $('settings-status');
+const settingsSave = $('settings-save');
+let settingsBusy = false;
+
+function settingsFeedback(message, error = false) {
+  settingsStatus.textContent = message;
+  settingsStatus.dataset.state = error ? 'error' : '';
+}
+
+function openSettings() {
+  if (demo || !board?.isLive) return;
   teamSwitch.open = false;
-  teamTrigger.focus();
-  if (equipo.id === board.snapshot().team.id) return;
+  settingsName.value = session.nombre || board.snapshot().me.name || '';
+  settingsFeedback('');
+  settingsSave.disabled = false;
+  settingsDialog.showModal();
+  settingsName.focus();
+  settingsName.select();
+}
+
+$('open-settings')?.addEventListener('click', openSettings);
+
+$('settings-cancel')?.addEventListener('click', () => {
+  if (settingsBusy) return;
+  settingsDialog.close();
+  $('open-settings')?.focus();
+});
+
+settingsDialog?.addEventListener('cancel', (event) => {
+  if (settingsBusy) event.preventDefault();
+});
+
+settingsForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (settingsBusy || !board?.isLive) return;
+  const nombreVisible = settingsName.value;
+  settingsBusy = true;
+  settingsSave.disabled = true;
+  settingsFeedback('Guardando…');
+  let result;
+  try {
+    result = await board.updateProfile(nombreVisible);
+  } catch {
+    result = { ok: false, message: 'No pudimos guardar el cambio. Probá de nuevo.' };
+  } finally {
+    settingsBusy = false;
+    settingsSave.disabled = false;
+  }
+  if (sessionGuard?.changed || result.sessionChanged) {
+    settingsDialog.close();
+    return;
+  }
+  if (!result.ok) {
+    settingsFeedback(result.message, true);
+    settingsName.focus();
+    return;
+  }
+  session.nombre = result.nombre;
+  settingsDialog.close();
+  applySessionChrome();
+  render();
+  const feedback = $('feedback');
+  feedback.dataset.state = 'saved';
+  feedback.textContent = `Tu nombre visible ahora es ${result.nombre}.`;
+  $('open-settings')?.focus();
+});
+
+async function switchToTeam(teamId) {
+  const equipo = session?.equipos.find(team => team.id === teamId);
+  if (!equipo || switchingTeam || taskDraft?.saving || equipo.id === board.snapshot().team.id) return false;
   dismissCreateTask(false);
   switchingTeam = newTaskButton.disabled = true;
   teamSwitch.setAttribute('aria-busy', 'true');
@@ -98,7 +220,7 @@ $('switch-options').addEventListener('click', async event => {
   feedback.textContent = '';
   try {
     const next = await loadTeam(equipo);
-    if (sessionGuard.changed) return;
+    if (sessionGuard.changed) return false;
     next.navigate(board.snapshot().view);
     board = next;
     saveTeam(equipo.id);
@@ -108,11 +230,50 @@ $('switch-options').addEventListener('click', async event => {
       feedback.dataset.state = 'error';
       feedback.textContent = 'No pudimos cargar el equipo. Probá de nuevo.';
     }
+    return false;
   } finally {
     switchingTeam = false;
     teamSwitch.removeAttribute('aria-busy');
     render();
   }
+  return true;
+}
+
+async function openTeamRoster(teamId) {
+  if (switchingTeam || rosterDialog.open) return;
+  teamSwitch.open = false;
+  teamTrigger.focus();
+  if (teamId !== board.snapshot().team.id) {
+    const switched = await switchToTeam(teamId);
+    if (!switched || sessionGuard.changed) return;
+  }
+  openRoster();
+}
+
+function openRoster() {
+  $('roster-team').textContent = board.snapshot().team.name;
+  rosterList.replaceChildren();
+  inviteForm.hidden = true;
+  inviteForm.reset();
+  rosterFeedback('Cargando integrantes…');
+  rosterDialog.showModal();
+  showRoster().then(
+    () => rosterFeedback(''),
+    error => rosterFeedback(error?.message || 'No pudimos cargar los integrantes.', true)
+  );
+}
+
+$('switch-options').addEventListener('click', event => {
+  const membersButton = event.target.closest('[data-members]');
+  if (membersButton) {
+    void openTeamRoster(membersButton.dataset.members);
+    return;
+  }
+  const teamButton = event.target.closest('[data-team]');
+  if (!teamButton) return;
+  teamSwitch.open = false;
+  teamTrigger.focus();
+  void switchToTeam(teamButton.dataset.team);
 });
 
 function rosterFeedback(message, error = false) {
@@ -126,6 +287,8 @@ async function showRoster() {
   if (!result.ok) throw new Error(result.message);
   if (!rosterDialog.open || board !== currentBoard) return;
   const editable = currentBoard.canCreateTasks;
+  // P4: pending invitees appear to coordination as "pendiente de
+  // confirmación" below the members; they join when they redeem their link.
   rosterList.innerHTML = result.members.map(({ id, nombre, rol }) => `<li>
     <div class="roster-person"><strong>${escape(nombre)}</strong>${roleBadge(rol)}</div>
     ${editable ? `<form class="roster-controls" data-member="${escape(id)}" data-name="${escape(nombre)}">
@@ -133,27 +296,13 @@ async function showRoster() {
       <select id="role-${escape(id)}" name="rol">${['integrante', 'coordinador'].map(role => `<option value="${role}"${role === rol ? ' selected' : ''}>${roleLabel(role)}</option>`).join('')}</select>
       <button type="submit">Guardar rol</button><button type="button" data-remove aria-label="Quitar a ${escape(nombre)}">Quitar</button>
     </form>` : ''}
-  </li>`).join('');
+  </li>`).join('')
+    + (result.pendientes ?? []).map(({ nombre, email, rol }) => `<li>
+      <div class="roster-person"><strong>${escape(nombre || email)}</strong><span>${roleBadge(rol)}<span class="pending-badge">Pendiente de confirmación</span></span></div>
+      <p class="small">Se suma al equipo cuando confirma su enlace de acceso.</p>
+    </li>`).join('');
   inviteForm.hidden = !editable;
 }
-
-$('open-roster').addEventListener('click', async () => {
-  if (switchingTeam || rosterDialog.open) return;
-  teamSwitch.open = false;
-  teamTrigger.focus();
-  $('roster-team').textContent = board.snapshot().team.name;
-  rosterList.replaceChildren();
-  inviteForm.hidden = true;
-  inviteForm.reset();
-  rosterFeedback('Cargando integrantes…');
-  rosterDialog.showModal();
-  try {
-    await showRoster();
-    rosterFeedback('');
-  } catch (error) {
-    rosterFeedback(error.message || 'No pudimos cargar los integrantes.', true);
-  }
-});
 
 rosterDialog.addEventListener('cancel', event => {
   if (rosterBusy) event.preventDefault();
@@ -218,7 +367,7 @@ rosterList.addEventListener('click', event => {
   if (!window.confirm(`¿Quitar a ${name} de este equipo? Sus tareas quedarán sin responsable.`)) return;
   void saveRoster(() => board.removeMember(id), { success: 'Integrante eliminado.', self: id === session.id, refresh: true });
 });
-const badge = task => `<span class="status ${task.status === 'En curso' ? 'progress' : ''}">${escape(task.status)}</span>`;
+const badge = task => `<span class="status ${STATUS_CLASS[task.status] ?? ''}">${escape(task.status)}</span>`;
 const priorityBadge = task => `<span class="priority-badge" data-priority="${escape(task.priority)}">${escape(task.priority)}</span>`;
 const isOwn = task => task.ownerId === board.snapshot().me.id;
 const owner = task => `${escape(task.owner)}${isOwn(task) ? ' <span class="you">Vos</span>' : ''}`;
@@ -235,6 +384,7 @@ function showSessionChange() {
   taskDraft = null;
   if (createDialog.open) createDialog.close();
   if (rosterDialog.open) rosterDialog.close();
+  if (typeof settingsDialog !== 'undefined' && settingsDialog?.open) settingsDialog.close();
   $('session-change').hidden = false;
   focus('session-change-title');
 }
@@ -244,23 +394,42 @@ function detailContent(task, { inline = false, teamView = false } = {}) {
   const facts = !inline
     ? `<dl class="facts"><dt>Responsable</dt><dd class="person"><span class="avatar" aria-hidden="true">${escape(task.initials)}</span><span>${owner(task)}</span></dd><dt>Estado</dt><dd>${badge(task)}</dd><dt>Prioridad</dt><dd>${priorityBadge(task)}</dd><dt>Vencimiento</dt><dd>${due(task)}</dd></dl>`
     : teamView ? `<p class="small team-task-due">Vencimiento: ${due(task)}</p>` : '';
-  const permission = owned && !teamView
+  const editControl = teamView && board.canCreateTasks
+    ? `<button class="edit-task" type="button" data-edit="${escape(task.id)}" aria-label="Editar la tarea: ${escape(task.title)}">${PENCIL_ICON}<span>Editar</span></button>`
+    : '';
+  // Coordination clears any task off the team backlog (D1). The click asks
+  // for confirmation before the DELETE; the server re-checks role and team.
+  const deleteControl = teamView && board.canCreateTasks
+    ? `<button class="delete-task" type="button" data-delete="${escape(task.id)}" aria-label="Eliminar del tablero la tarea: ${escape(task.title)}">${TRASH_ICON}<span>Eliminar</span></button>`
+    : '';
+  // S3/P1: coordination can change a task's status from the team detail,
+  // with the same visual guard as Nueva tarea and the delete control. An
+  // assignee keeps their own control in Mis tareas.
+  const coordinatorControl = teamView && board.canCreateTasks
     ? `<form data-update="${task.id}">
-        <div class="notice owned"><strong>Esta tarea está a tu cargo</strong><p>Podés actualizar su estado${demo ? ' en esta demo' : ''}.</p></div>
+        <label for="status-${task.id}">Actualizar el estado</label>
+        <select class="status-select" id="status-${task.id}" name="status">${statuses.map(status => `<option${task.status === status ? ' selected' : ''}>${escape(status)}</option>`).join('')}</select>
+        <button class="primary apply-status" type="submit">Aplicar cambio</button>
+      </form>`
+    : '';
+  const myTaskLink = owned && teamView
+    ? `<button class="my-task-link" type="button" data-open-my="${escape(task.id)}">Ver en mis tareas<span aria-hidden="true">→</span></button>`
+    : '';
+  const ownControl = owned && !teamView
+    ? `<form data-update="${task.id}">
         <label for="status-${task.id}">Actualizar tu estado</label>
         <select class="status-select" id="status-${task.id}" name="status">${statuses.map(status => `<option${task.status === status ? ' selected' : ''}>${escape(status)}</option>`).join('')}</select>
         <button class="primary apply-status" type="submit">${demo ? 'Aplicar cambio de ejemplo' : 'Aplicar cambio'}</button>
       </form>`
-    : `<div class="notice" data-read-only><strong>Visible para vos · Solo lectura</strong><p>${owned
-        ? 'Para cambiar el estado de esta tarea, andá a Mis tareas.'
-        : `Esta tarea está asignada a ${escape(task.owner)}. Sólo la persona responsable puede cambiar su estado desde Mis tareas.`}</p></div>`;
-  return `<p class="description">${escape(task.description)}</p>${facts}${permission}${demo ? '<p class="local-note">Demo local: los cambios se reinician al recargar.</p>' : ''}`;
+    : '';
+  const permission = teamView ? `${coordinatorControl}${myTaskLink}` : ownControl;
+  return `${editControl}${deleteControl}<p class="description">${escape(task.description)}</p>${facts}${permission}${demo ? '<p class="local-note">Demo local: los cambios se reinician al recargar.</p>' : ''}`;
 }
 
 function renderTable(tasks, selectedId, teamView) {
   return `<div class="scroll" tabindex="0" role="region" aria-label="${teamView ? 'Tabla de tareas del equipo' : 'Tabla de mis tareas'}"><table${teamView ? ' class="team-task-table"' : ''}>
     <thead><tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col">Prioridad</th>${teamView ? '<th scope="col">Responsable</th>' : ''}<th scope="col">Vencimiento</th></tr></thead>
-    <tbody>${tasks.map(task => `<tr data-task-id="${task.id}" class="${task.id === selectedId ? 'selected' : ''}">
+    <tbody>${tasks.map(task => `<tr data-task-id="${task.id}" data-task="${task.id}" class="${task.id === selectedId ? 'selected' : ''}">
       <td><button class="task" type="button" id="toggle-${task.id}" data-task="${task.id}" aria-pressed="${task.id === selectedId}" aria-controls="detail">${escape(task.title)}<span class="task-id">${task.id}</span></button></td>
       <td>${badge(task)}</td><td>${priorityBadge(task)}</td>${teamView ? `<td class="owner">${owner(task)}</td>` : ''}<td class="due">${due(task)}</td>
     </tr>`).join('')}</tbody></table></div>`;
@@ -283,7 +452,7 @@ function renderCards(tasks, selectedId, teamView) {
           <dl class="task-meta"><div><dt>Responsable</dt><dd>${owner(task)}</dd></div><div><dt>Vencimiento</dt><dd>${due(task)}</dd></div><div><dt>Prioridad</dt><dd>${priorityBadge(task)}</dd></div></dl>
         </div>
         <button class="view-task" ${toggle}><span>${action}</span>${icon}</button>`;
-    return `<article class="task-card${teamView ? ' team-task-card' : ''}" data-task-id="${task.id}">${summary}
+    return `<article class="task-card${teamView ? ' team-task-card' : ''}" data-task-id="${task.id}" data-task="${task.id}">${summary}
       <div class="expanded" id="detail-${task.id}" role="region" aria-labelledby="heading-${task.id}"${expanded ? '' : ' hidden'}>${expanded ? detailContent(task, { inline: true, teamView }) : ''}</div>
     </article>`;
   }).join('');
@@ -296,7 +465,7 @@ function renderInbox(state) {
       $('inbox-view').innerHTML = `<article class="inbox-card">
         <p class="eyebrow">Avisos</p>
         <h2>Todavía no tenés avisos.</h2>
-        <p>Cuando te asignen una tarea, vas a ver el aviso acá y también te llega un email.</p>
+        <p>Cuando te asignen o editen una tarea, vas a ver el aviso acá y también te llega un email.</p>
         <p class="local-note">Los avisos son reales: se guardan en el servidor y sólo los ves vos.</p>
       </article>`;
       return;
@@ -314,7 +483,7 @@ function renderInbox(state) {
           <button type="button" data-notice-open="${escape(notice.id)}">Abrir tarea</button>
         </div>`).join('')}
       </div>
-      <p class="local-note">Cada aviso corresponde a una asignación de tu coordinación.</p>
+      <p class="local-note">Cada aviso desaparece en cuanto lo abrís: la bandeja sólo conserva lo que todavía no viste.</p>
     </article>`;
     return;
   }
@@ -387,18 +556,31 @@ function createFeedback(message, error = false) {
 }
 
 function dismissCreateTask(restoreFocus = true) {
-  if (!taskDraft || taskDraft.saving) return;
+  const draft = taskDraft;
+  if (!draft || draft.saving) return;
   taskDraft = null;
   createDialog.close();
-  if (restoreFocus) focus('new-task');
+  if (restoreFocus) focus(draft.taskId ? (mobile.matches ? `toggle-${draft.taskId}` : 'detail-title') : 'new-task');
 }
 
-newTaskButton.addEventListener('click', async () => {
+// One dialog for both flows: "Nueva tarea" and the coordinator's pencil
+// edit. The edit variant preloads the task's own values and saves through the
+// existing PATCH; the invite option in the responsable selector is the only
+// invitation path (S4).
+async function openTaskDialog(draft) {
   const state = board.snapshot();
-  if (state.view !== 'team' || !board.canCreateTasks || switchingTeam || taskDraft) return;
-  const draft = taskDraft = { board, saving: false };
+  const editing = Boolean(draft.taskId);
+  $('create-task-title').textContent = editing ? 'Editar tarea' : 'Nueva tarea';
+  $('create-save').textContent = editing ? 'Guardar cambios' : 'Guardar tarea';
   createForm.reset();
-  memberSelect.replaceChildren(new Option('Elegí un integrante', ''));
+  if (editing) {
+    $('create-title').value = draft.task.title;
+    $('create-description').value = draft.task.description;
+    $('create-due').value = draft.task.due;
+    const priority = Object.entries(PRIORIDADES).find(([, label]) => label === draft.task.priority)?.[0];
+    if (priority) $('create-priority').value = priority;
+  }
+  memberSelect.replaceChildren(new Option('Cargando integrantes…', ''));
   memberSelect.disabled = createSave.disabled = true;
   $('create-task-team').textContent = state.team.name;
   createFeedback('Cargando integrantes…');
@@ -411,14 +593,135 @@ newTaskButton.addEventListener('click', async () => {
   }
   // A canceled draft must not populate a later dialog.
   if (taskDraft !== draft) return;
-  if (!result.ok || !result.members.length) {
-    createFeedback(result.message ?? 'No hay integrantes disponibles para asignar.', true);
+  if (!result.ok) {
+    createFeedback(result.message, true);
     return;
   }
-  memberSelect.append(...result.members.map(({ id, nombre }) => new Option(nombre, id)));
+  fillMemberOptions(result.members, result.pendientes ?? [], editing ? draft.task.ownerId : '');
   memberSelect.disabled = createSave.disabled = false;
   createFeedback('');
+}
+
+// The responsable selector doubles as the coordination hub (S4): members,
+// then pending invitees (P4), then the invitation option. The empty value
+// saves the task without a responsable.
+function fillMemberOptions(members, pendientes, selectedId) {
+  memberSelect.replaceChildren(new Option('Sin responsable por ahora', ''));
+  memberSelect.append(...members.map(({ id, nombre }) => new Option(nombre, id)));
+  for (const { nombre, email } of pendientes) {
+    const pending = new Option(`${nombre || email} · pendiente de confirmación`, '__pendiente__');
+    pending.disabled = true;
+    memberSelect.append(pending);
+  }
+  memberSelect.append(new Option('Invitar un nuevo integrante', INVITE_OPTION));
+  if (selectedId) memberSelect.value = selectedId;
+}
+
+function openTaskInvite() {
+  taskInviteForm.reset();
+  const status = $('task-invite-status');
+  status.dataset.state = '';
+  status.textContent = '';
+  taskInviteDialog.showModal();
+  $('task-invite-email').focus();
+}
+
+memberSelect.addEventListener('change', () => {
+  if (memberSelect.value !== INVITE_OPTION) return;
+  openTaskInvite();
 });
+
+$('task-invite-cancel').addEventListener('click', () => {
+  if (!inviteBusy) taskInviteDialog.close();
+});
+
+taskInviteDialog.addEventListener('cancel', (event) => {
+  if (inviteBusy) event.preventDefault();
+});
+
+// Leaving the modal (cancel, Esc or a saved invitation) never keeps the
+// invitation option selected: the task just saves without a responsable.
+taskInviteDialog.addEventListener('close', () => {
+  if (memberSelect.value === INVITE_OPTION) memberSelect.value = '';
+});
+
+taskInviteForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (inviteBusy || !board?.isLive) return;
+  const fields = Object.fromEntries(new FormData(taskInviteForm));
+  const controls = [...taskInviteForm.querySelectorAll('input, select, textarea, button')];
+  inviteBusy = true;
+  controls.forEach(control => { control.disabled = true; });
+  const status = $('task-invite-status');
+  status.dataset.state = '';
+  status.textContent = 'Enviando la invitación…';
+  let result;
+  try {
+    result = await board.inviteMember({ email: fields.email, rol: fields.rol, nombre: fields.nombre, mensaje: fields.mensaje });
+  } catch {
+    result = { ok: false, message: 'No pudimos enviar la invitación. Probá de nuevo.' };
+  } finally {
+    inviteBusy = false;
+    controls.forEach(control => { control.disabled = false; });
+  }
+  if (sessionGuard?.changed) return;
+  if (!result.ok) {
+    status.dataset.state = 'error';
+    status.textContent = result.message;
+    $('task-invite-email').focus();
+    return;
+  }
+  taskInviteDialog.close();
+  memberSelect.value = '';
+  createFeedback(`Enviamos la invitación a ${String(fields.email).trim()}. Cuando confirme, va a aparecer como integrante.`);
+  // Refresh the selector so the new pending invitee is visible right away.
+  try {
+    const refreshed = await board.loadMembers();
+    if (refreshed.ok) fillMemberOptions(refreshed.members, refreshed.pendientes ?? [], memberSelect.value);
+  } catch {
+    // The pending invitee appears the next time the dialog opens.
+  }
+});
+
+newTaskButton.addEventListener('click', () => {
+  const state = board.snapshot();
+  if (state.view !== 'team' || !board.canCreateTasks || switchingTeam || taskDraft) return;
+  taskDraft = { board, saving: false };
+  void openTaskDialog(taskDraft);
+});
+
+function openEditTask(id) {
+  const state = board.snapshot();
+  if (state.view !== 'team' || !board.canCreateTasks || switchingTeam || taskDraft) return;
+  const task = board.visibleTasks().find(item => item.id === id);
+  if (!task) return;
+  taskDraft = { board, saving: false, taskId: id, task };
+  void openTaskDialog(taskDraft);
+}
+
+// The delete button only exists for coordination (D1: on any task, in any
+// status); the board model re-checks that rule and the server enforces it
+// again.
+async function confirmDeleteTask(id) {
+  if (!board.canCreateTasks || switchingTeam || taskDraft) return;
+  const task = board.visibleTasks().find(item => item.id === id);
+  if (!task) return;
+  if (!window.confirm(`¿Eliminar del tablero la tarea ${task.id}? Se borra para todo el equipo y no se puede deshacer.`)) return;
+  const deletingBoard = board;
+  let result;
+  try {
+    result = await deletingBoard.deleteTask(id);
+  } catch {
+    result = { ok: false, message: 'No pudimos eliminar la tarea. Probá de nuevo.' };
+  }
+  if (sessionGuard?.changed || board !== deletingBoard) return;
+  render();
+  if (result.ok) focus('page-title');
+  else focus(mobile.matches ? `toggle-${id}` : 'detail-title');
+  const feedback = $('feedback');
+  feedback.dataset.state = result.ok ? 'saved' : 'error';
+  feedback.textContent = result.message;
+}
 
 createCancel.addEventListener('click', () => dismissCreateTask());
 createDialog.addEventListener('cancel', (event) => {
@@ -430,11 +733,16 @@ createForm.addEventListener('submit', async (event) => {
   const draft = taskDraft;
   if (!draft || draft.board !== board || createSave.disabled) return;
   const fields = Object.fromEntries(new FormData(createForm));
+  if (fields.responsable === INVITE_OPTION) fields.responsable = '';
   draft.saving = createFields.disabled = createSave.disabled = createCancel.disabled = true;
-  createFeedback('Guardando la tarea…');
+  createFeedback(draft.taskId ? 'Guardando los cambios…' : 'Guardando la tarea…');
   let result;
   try {
-    result = await draft.board.createTask(fields);
+    if (draft.taskId) {
+      result = await draft.board.editTask(draft.taskId, fields);
+    } else {
+      result = await draft.board.createTask(fields);
+    }
   } catch {
     result = { ok: false, message: 'No pudimos guardar la tarea. Probá de nuevo.' };
   } finally {
@@ -447,9 +755,14 @@ createForm.addEventListener('submit', async (event) => {
     return;
   }
   dismissCreateTask(false);
-  board.selectTask(result.id);
-  render();
-  focus(`toggle-${result.id}`);
+  if (draft.taskId) {
+    render();
+    focus(mobile.matches ? `toggle-${draft.taskId}` : 'detail-title');
+  } else {
+    board.selectTask(result.id);
+    render();
+    focus(`toggle-${result.id}`);
+  }
   const feedback = $('feedback');
   feedback.dataset.state = 'saved';
   feedback.textContent = result.message;
@@ -464,8 +777,30 @@ for (const button of document.querySelectorAll('.navigation [data-view]')) {
   });
 }
 $('board-view').addEventListener('click', event => {
+  const mine = event.target.closest('[data-open-my]');
+  if (mine) {
+    const id = mine.dataset.openMy;
+    if (board.openMyTask(id)) {
+      $('feedback').textContent = '';
+      render();
+      focus(mobile.matches ? `toggle-${id}` : 'detail-title');
+    }
+    return;
+  }
+  const pencil = event.target.closest('[data-edit]');
+  if (pencil) {
+    openEditTask(pencil.dataset.edit);
+    return;
+  }
+  const trash = event.target.closest('[data-delete]');
+  if (trash) {
+    void confirmDeleteTask(trash.dataset.delete);
+    return;
+  }
   const button = event.target.closest('[data-task]');
   if (!button) return;
+  // A tap inside an open inline detail acts on the detail itself, never on the row.
+  if (event.target.closest('.expanded')) return;
   const id = button.dataset.task;
   const closing = button.hasAttribute('data-close-detail') || (mobile.matches && board.snapshot().selectedTaskId === id);
   board.selectTask(closing ? null : id);
@@ -479,7 +814,12 @@ $('board-view').addEventListener('submit', async event => {
   event.preventDefault();
   const editingBoard = board;
   const id = form.dataset.update;
-  if (editingBoard.snapshot().view !== 'my' || editingBoard.selectedTask()?.id !== id) return;
+  const state = editingBoard.snapshot();
+  // S3/P1: Mis tareas keeps the assignee control; the team view accepts the
+  // coordinator's change from the coordination-only detail control.
+  const coordinatorChange = state.view === 'team' && editingBoard.canCreateTasks;
+  if (editingBoard.selectedTask()?.id !== id) return;
+  if (!coordinatorChange && state.view !== 'my') return;
 
   const submit = form.querySelector('.apply-status');
   if (submit.disabled) return;
@@ -494,13 +834,15 @@ $('board-view').addEventListener('submit', async event => {
   }
   if (sessionGuard?.changed || board !== editingBoard) return;
 
-  const stillEditing = board.snapshot().view === 'my' && board.selectedTask()?.id === id;
+  const after = board.snapshot();
+  const sameDetail = board.selectedTask()?.id === id
+    && (after.view === 'my' || (after.view === 'team' && editingBoard.canCreateTasks));
   if (result.ok) {
-    const closeDetail = stillEditing && mobile.matches;
+    const closeDetail = after.view === 'my' && mobile.matches;
     if (closeDetail) board.selectTask(null);
     render();
-    if (stillEditing) $(closeDetail ? `toggle-${id}` : `status-${id}`)?.focus({ preventScroll: !closeDetail });
-  } else if (stillEditing) {
+    if (sameDetail) $(closeDetail ? `toggle-${id}` : `status-${id}`)?.focus({ preventScroll: !closeDetail });
+  } else if (sameDetail) {
     focus(`status-${id}`);
   }
   const feedback = $('feedback');

@@ -1,0 +1,27 @@
+{
+ "artboards": [
+  {
+   "file": "01-producto-directo.html",
+   "height": 900,
+   "title": "Producto directo",
+   "tradeoff": "Claro y calmo, máxima continuidad con la app; menos emoción de demo viva",
+   "width": 1440
+  },
+  {
+   "file": "02-demo-protagonista.html",
+   "height": 900,
+   "title": "Demo protagonista",
+   "tradeoff": "Muestra el producto real con datos OPS y prioridades; más denso, el disclaimer compite con el hero",
+   "width": 1440
+  },
+  {
+   "file": "03-equipos-acceso.html",
+   "height": 900,
+   "title": "Equipos y acceso",
+   "tradeoff": "Explica acceso por email en tono neutro con CTA único lanzar app; la prueba del producto va en video sin audio en lugar del roster",
+   "width": 1440
+  }
+ ],
+ "brief": "Landing como portada de Norte con botón para launchear: 3 direcciones distintas con copy real (Operaciones de clientes, Mis tareas / Tablero / Avisos, Alta/Media/Baja) y CTAs a demo y a /acceso",
+ "title": "Portada Norte"
+}

@@ -4,7 +4,7 @@
 
 import { json, readJson, readSession, findTeam, randomToken, appOrigin } from './access.mjs';
 import { crearAviso } from './avisos.mjs';
-import { mailConfigured, sendAssignmentNotice } from './mail.mjs';
+import { mailConfigured, sendAssignmentNotice, sendEditNotice } from './mail.mjs';
 
 export const ESTADOS = ['pendiente', 'en curso', 'en revision', 'completada', 'cancelada'];
 export const PRIORIDADES = ['baja', 'media', 'alta'];
@@ -88,15 +88,14 @@ async function resolveAssignee(env, teamId, value) {
   return member ? member.id : undefined;
 }
 
-// The member that receives the task gets an in-app notice and, when a sender
-// is configured, an email. The email never blocks saving the task.
-async function notifyAssignee(env, { userId, actorId, teamId, teamName, task, waitUntil }) {
-  if (!userId || userId === actorId) return null;
-  const notice = await crearAviso(env, { userId, actorId, teamId, task });
+// The member affected by a task write gets an in-app notice and, when a
+// sender is configured, an email. The email never blocks saving the task.
+async function notifyMember(env, { userId, teamId, teamName, task, kind, waitUntil, sendEmail }) {
+  const notice = await crearAviso(env, { userId, teamId, task, kind });
   if (!notice) return notice;
   const member = await env.DB.prepare('SELECT email_normalized FROM users WHERE id = ?').bind(userId).first();
   if (!member || !mailConfigured(env)) return notice;
-  const delivery = sendAssignmentNotice(env, {
+  const delivery = sendEmail(env, {
     to: member.email_normalized,
     taskTitle: task.title,
     taskId: task.id,
@@ -107,6 +106,16 @@ async function notifyAssignee(env, { userId, actorId, teamId, teamName, task, wa
   if (typeof waitUntil === 'function') waitUntil(delivery.catch(() => undefined));
   else await delivery.catch(() => undefined);
   return notice;
+}
+
+async function notifyAssignee(env, { userId, actorId, teamId, teamName, task, waitUntil }) {
+  if (!userId || userId === actorId) return null;
+  return notifyMember(env, { userId, teamId, teamName, task, kind: 'asignacion', waitUntil, sendEmail: sendAssignmentNotice });
+}
+
+async function notifyEdit(env, { userId, actorId, teamId, teamName, task, waitUntil }) {
+  if (!userId || userId === actorId) return null;
+  return notifyMember(env, { userId, teamId, teamName, task, kind: 'edicion', waitUntil, sendEmail: sendEditNotice });
 }
 
 export async function listarTareas({ request, env, params }) {
@@ -236,7 +245,14 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
     .run();
 
   const updated = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
-  if ('responsable' in body && assigneeId && assigneeId !== current.assignee_id) {
+  const reassigned = 'responsable' in body && assigneeId && assigneeId !== current.assignee_id;
+  // S2: only a material content change counts as an edit. A PATCH that only
+  // changes the status, or that changes nothing, never notifies.
+  const materialEdit = title !== current.title
+    || description !== current.description
+    || priority !== current.priority
+    || dueDate !== current.due_date;
+  if (reassigned) {
     await notifyAssignee(env, {
       userId: assigneeId,
       actorId: context.session.user_id,
@@ -245,6 +261,37 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
       task: { id: updated.id, title: updated.title },
       waitUntil
     });
+  } else if (coordinator && !ownTask && materialEdit) {
+    // A coordinator edit that changes the task's content informs the assignee
+    // with its own notice and email; a status-only change, a no-op edit and
+    // the assignee's own status change never notify.
+    await notifyEdit(env, {
+      userId: updated.assignee_id,
+      actorId: context.session.user_id,
+      teamId: context.team.id,
+      teamName: context.team.name,
+      task: { id: updated.id, title: updated.title },
+      waitUntil
+    });
   }
   return json({ ok: true, tarea: taskView(updated) });
+}
+
+// Coordination clears tasks off the board in any status (D1). The delete is
+// a hard delete: the notices cascade of 0003_avisos.sql removes the task's avisos.
+export async function eliminarTarea({ request, env, params }) {
+  const context = await requireTeam(request, env, params);
+  if (context.failure) return context.failure;
+
+  const current = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
+  if (!current) return json({ ok: false, error: 'Tarea no encontrada.' }, 404);
+  if (!isCoordinator(context.team)) {
+    return json({ ok: false, error: 'Sólo la coordinación puede eliminar tareas.' }, 403);
+  }
+
+  await env.DB
+    .prepare('DELETE FROM tasks WHERE id = ? AND team_id = ?')
+    .bind(params.tarea, context.team.id)
+    .run();
+  return json({ ok: true });
 }

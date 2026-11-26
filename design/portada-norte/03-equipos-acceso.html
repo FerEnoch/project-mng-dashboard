@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5535b7">
+<title>Norte · Portada equipos y acceso</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#5535b7;--tint:#f0ebfc;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:#fff;color:var(--accent);transform:translateY(-180%);z-index:5;border-radius:7px}
+.skip:focus{transform:none}
+.top{min-height:72px;padding:16px 40px;display:flex;align-items:center;gap:24px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}
+.mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
+.ws{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted);margin-right:auto}
+main{max-width:1280px;margin:auto;padding:48px 40px 64px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:start}
+.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750;color:var(--muted);margin:0}
+h1{font-size:44px;line-height:1.08;letter-spacing:-1.2px;margin:10px 0 12px;font-weight:750}
+.sub{color:var(--muted);font-size:16px;max-width:48ch;margin:0 0 20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:7px;border:1px solid #92929f;background:#fff;color:var(--ink);text-decoration:none;font-weight:650;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#442893}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
+.steps li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px}
+.num{width:32px;height:32px;border-radius:50%;background:var(--tint);color:#4f309e;font-weight:750;display:grid;place-items:center;border:1px solid #d1c5f1}
+.steps strong{display:block;font-size:14px}
+.steps p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card .small{font-size:12px;color:var(--muted);margin:0 0 14px}
+.team{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.team small{display:block;color:var(--muted);font-size:12px}
+.role{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;border:1px solid #dfdce7;background:#f5f3f8;color:#514b60;white-space:nowrap}
+.role.coord{background:var(--tint);color:#4f309e;border-color:#d1c5f1}
+.invite{margin-top:14px;background:var(--ground);border-radius:8px;padding:14px}
+.invite h3{margin:0 0 4px;font-size:15px}
+.invite p{font-size:12px;color:var(--muted);margin:0 0 10px}
+.fake-input{min-height:44px;border:1px solid #92929f;border-radius:7px;background:#fff;padding:10px 12px;font-size:13px;color:var(--muted)}
+.roster{margin:16px 0 0;padding:0;list-style:none;font-size:13px}
+.roster li{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+.avatar{width:32px;height:32px;border-radius:50%;background:#eeedf3;color:#474451;font-size:11px;font-weight:750;display:grid;place-items:center;flex-shrink:0}
+@media(max-width:900px){
+.top{padding:16px 20px}.ws{display:none}
+main{padding:32px 20px 56px}.grid{grid-template-columns:minmax(0,1fr)}
+h1{font-size:34px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="ws"><strong>Tablero de tareas</strong> / Equipos y acceso</p></header>
+<main id="contenido">
+<div class="grid">
+<div>
+<p class="eyebrow">Coordinación e integrantes · sin contraseña</p>
+<h1>Tu equipo accede por email. Tú coordinas.</h1>
+<p class="sub">Crea tu tablero de tareas, invita por email y asigna responsables. Cada persona lee el tablero del proyecto, modifica sus tareas asignadas y recibe avisos personales.</p>
+<div class="btns">
+<a class="btn primary" href="./acceso">Lanzar app</a>
+</div>
+<ol class="steps">
+<li><span class="num" aria-hidden="true">1</span><div><strong>Pide tu enlace</strong><p>Escribe nombre@organizacion.com y ábrelo en este dispositivo. Dura 15 minutos, sin contraseña.</p></div></li>
+<li><span class="num" aria-hidden="true">2</span><div><strong>Crea o elige tu equipo</strong><p>Si recibe una invitación, elige el equipo. Si empieza de cero, lo crea y queda como coordinación.</p></div></li>
+<li><span class="num" aria-hidden="true">3</span><div><strong>Invita y asigna</strong><p>La persona se suma cuando confirma su enlace. Coordinación asigna; integrantes actualizan su estado.</p></div></li>
+</ol>
+</div>
+<aside class="card" aria-label="Video de la app en funcionamiento" style="padding:12px">
+<video autoplay muted loop playsinline preload="metadata" style="width:100%;border-radius:8px;background:#000;display:block" aria-label="Muestra de la app sin audio en reproducción automática">
+<source src="./tablero-demo-corto.webm" type="video/webm">
+Tu navegador no reproduce video. La muestra recorre el tablero, el detalle y los avisos.
+</video>
+</aside>
+</div>
+</main>
+<script>
+(function(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){var v=document.querySelector('aside video');if(v){v.removeAttribute('autoplay');v.pause();v.setAttribute('controls','');}}}catch(e){}})();
+</script>
+</body>
+</html>

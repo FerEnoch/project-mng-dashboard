@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTestD1 } from '../tools/sqlite-d1.mjs';
-import { listarAvisos, marcarAvisoLeido } from '../functions/_shared/avisos.mjs';
+import { listarAvisos, marcarAvisoLeido, eliminarAviso } from '../functions/_shared/avisos.mjs';
 import { crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
 
 const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql']
@@ -191,6 +191,180 @@ test('un identificador hostil no marca avisos ajenos', async () => {
       assert.equal(response.status, 404, `El identificador hostil respondió ${response.status}: ${hostile}`);
     }
     assert.equal(db.query('SELECT read_at FROM notices')[0].read_at, real.read_at);
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('la coordinación edita una tarea y el responsable recibe un aviso y un email de edición', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Guía de bienvenida', responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, {
+      titulo: 'Guía de bienvenida revisada', prioridad: 'alta'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+
+    const edicion = db.query("SELECT * FROM notices WHERE kind = 'edicion'");
+    assert.equal(edicion.length, 1, 'la edición genera su propio aviso');
+    assert.equal(edicion[0].user_id, 'usr-integrante');
+    assert.equal(edicion[0].task_id, tarea.id);
+    assert.equal(edicion[0].title, `Editaron la tarea ${tarea.id}`);
+    assert.equal(edicion[0].read_at, null);
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM notices WHERE kind = 'asignacion'")[0].total, 1, 'la asignación original no se duplica');
+
+    assert.equal(mail.calls.length, 2, 'la edición envía su propio email');
+    const payload = JSON.parse(mail.calls[1].init.body);
+    assert.deepEqual(payload.to, ['integrante@ejemplo.com']);
+    assert.ok(payload.subject.includes('Guía de bienvenida revisada'));
+    assert.ok(!payload.text.includes('te asignaron'), 'no reusa el texto de asignación');
+    assert.ok(payload.text.includes('editaron'), 'informa la edición');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('la coordinación que sólo cambia el estado no genera aviso ni email', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Tarea que se cierra desde coordinación', responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, {
+      estado: 'completada'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).tarea.estado, 'completada');
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM notices WHERE kind = 'edicion'")[0].total, 0, 'un cambio de sólo estado no genera aviso de edición');
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM notices')[0].total, 1, 'sólo queda el aviso de asignación original');
+    assert.equal(mail.calls.length, 1, 'no se envía email de edición');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('una edición sin cambios de contenido no genera aviso ni email', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Guía sin cambios', descripcion: 'Texto que queda igual', prioridad: 'media', vencimiento: '2026-11-01', responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    const before = JSON.stringify(db.query('SELECT * FROM notices ORDER BY id'));
+
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, {
+      titulo: 'Guía sin cambios', descripcion: 'Texto que queda igual', prioridad: 'media', vencimiento: '2026-11-01'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+    assert.equal(JSON.stringify(db.query('SELECT * FROM notices ORDER BY id')), before, 'un PATCH sin cambios de contenido no agrega avisos');
+    assert.equal(mail.calls.length, 1, 'no se envía email de edición');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('una edición que cambia de responsable sigue el flujo de reasignación', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+      titulo: 'Tarea que cambia de manos', responsable: 'usr-integrante'
+    }, { cookie }), env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    db.exec("INSERT INTO users (id,email_normalized,display_name,active,created_at) VALUES ('usr-segundo','segundo@ejemplo.com','Segundo Norte',1,'2026-10-01T09:00:00.000Z')");
+    db.exec("INSERT INTO memberships (user_id,team_id,role,created_at) VALUES ('usr-segundo','eq-operaciones','integrante','2026-10-01T09:00:00.000Z')");
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, {
+      responsable: 'usr-segundo', titulo: 'Tarea que cambia de manos (editada)'
+    }, { cookie }), env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM notices WHERE kind = 'asignacion' AND user_id = 'usr-segundo'")[0].total, 1, 'la nueva responsable recibe el aviso de asignación');
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM notices WHERE kind = 'edicion'")[0].total, 0, 'el cambio de responsable no genera aviso de edición');
+    const payload = JSON.parse(mail.calls.at(-1).init.body);
+    assert.deepEqual(payload.to, ['segundo@ejemplo.com']);
+    assert.ok(payload.subject.includes('asignaron'), 'usa el email de asignación');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('el responsable que actualiza su estado no genera aviso ni email', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const admin = await sessionFor(db, 'usr-valentina');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', { titulo: 'Tarea propia', responsable: 'usr-integrante' }, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    const member = await sessionFor(db, 'usr-integrante');
+    const before = db.query('SELECT COUNT(*) AS total FROM notices')[0].total;
+    const updated = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, { estado: 'completada' }, { cookie: member.cookie }), member.env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(updated.status, 200);
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM notices')[0].total, before);
+    assert.equal(mail.calls.length, 1, 'sólo el email de asignación original');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('abrir un aviso lo elimina; la bandeja sólo muestra los no vistos', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const admin = await sessionFor(db, 'usr-valentina');
+    for (const titulo of ['Primera tarea', 'Segunda tarea']) {
+      const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', { titulo, responsable: 'usr-integrante' }, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones' });
+      assert.equal(created.status, 201);
+    }
+    const member = await sessionFor(db, 'usr-integrante');
+    const bandeja = async () => (await call(listarAvisos, request('GET', '/api/avisos', undefined, { cookie: member.cookie }), member.env)).json();
+    let { avisos } = await bandeja();
+    assert.equal(avisos.length, 2);
+    assert.ok(avisos.every((aviso) => !aviso.leido));
+    const abierto = avisos[0].id;
+
+    const removed = await call(eliminarAviso, request('DELETE', `/api/avisos/${abierto}`, undefined, { cookie: member.cookie }), member.env, { aviso: abierto });
+    assert.equal(removed.status, 200);
+    assert.deepEqual(await removed.json(), { ok: true });
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM notices')[0].total, 1);
+    ({ avisos } = await bandeja());
+    assert.equal(avisos.length, 1);
+
+    const ajeno = await call(eliminarAviso, request('DELETE', `/api/avisos/${avisos[0].id}`, undefined, { cookie: admin.cookie }), admin.env, { aviso: avisos[0].id });
+    assert.equal(ajeno.status, 404, 'nadie elimina un aviso ajeno');
+    const anonimo = await call(eliminarAviso, request('DELETE', `/api/avisos/${avisos[0].id}`), member.env, { aviso: avisos[0].id });
+    assert.equal(anonimo.status, 401);
+    const cruzado = await call(eliminarAviso, request('DELETE', `/api/avisos/${avisos[0].id}`, undefined, { cookie: member.cookie, origin: 'https://otro.example' }), member.env, { aviso: avisos[0].id });
+    assert.equal(cruzado.status, 403);
+
+    // Compatibilidad: marcar leído sigue funcionando y saca el aviso de la bandeja.
+    const leido = await call(marcarAvisoLeido, request('POST', `/api/avisos/${avisos[0].id}/leido`, {}, { cookie: member.cookie }), member.env, { aviso: avisos[0].id });
+    assert.equal(leido.status, 200);
+    assert.notEqual(db.query('SELECT read_at FROM notices')[0].read_at, null);
+    assert.deepEqual(await bandeja(), { ok: true, avisos: [] }, 'la bandeja sólo muestra los no vistos');
+
+    for (const hostile of ["' OR '1'='1", '%', '../', 'AVS-XXXX']) {
+      const response = await call(eliminarAviso, request('DELETE', `/api/avisos/${encodeURIComponent(hostile)}`, undefined, { cookie: member.cookie }), member.env, { aviso: hostile });
+      assert.equal(response.status, 404, `El identificador hostil respondió ${response.status}: ${hostile}`);
+    }
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM notices')[0].total, 1, 'el aviso leído sigue almacenado');
   } finally {
     mail.restore();
     db.close();

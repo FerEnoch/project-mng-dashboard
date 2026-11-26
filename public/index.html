@@ -1,102 +1,71 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5535b7">
-  <title>Norte · Tablero de tareas</title>
-  <link rel="stylesheet" href="./board.css">
-  <script type="module" src="./board.mjs"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5535b7">
+<title>Norte · Portada equipos y acceso</title>
+<style>
+:root{color-scheme:light;--ink:#20212a;--muted:#626371;--line:#dddde5;--accent:#5535b7;--tint:#f0ebfc;--ground:#f6f6f9;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:#fff;color:var(--accent);transform:translateY(-180%);z-index:5;border-radius:7px}
+.skip:focus{transform:none}
+.top{min-height:72px;padding:16px 40px;display:flex;align-items:center;gap:24px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}
+.mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
+.ws{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted);margin-right:auto}
+main{max-width:1280px;margin:auto;padding:48px 40px 64px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:start}
+.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750;color:var(--muted);margin:0}
+h1{font-size:44px;line-height:1.08;letter-spacing:-1.2px;margin:10px 0 12px;font-weight:750}
+.sub{color:var(--muted);font-size:16px;max-width:48ch;margin:0 0 20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:7px;border:1px solid #92929f;background:#fff;color:var(--ink);text-decoration:none;font-weight:650;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#442893}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
+.steps li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px}
+.num{width:32px;height:32px;border-radius:50%;background:var(--tint);color:#4f309e;font-weight:750;display:grid;place-items:center;border:1px solid #d1c5f1}
+.steps strong{display:block;font-size:14px}
+.steps p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px}
+@media(max-width:900px){
+.top{padding:16px 20px}.ws{display:none}
+main{padding:32px 20px 56px}.grid{grid-template-columns:minmax(0,1fr)}
+h1{font-size:34px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Ir al contenido</a>
-  <header class="topbar">
-    <div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div>
-    <div class="workspace" id="sample-workspace"><strong>Estudio Norte</strong><span> / Operaciones de clientes</span></div>
-    <details class="team-switch profile-menu" id="team-switch" hidden>
-      <summary id="team-trigger" aria-label="Tu cuenta y tu equipo">
-        <span class="avatar" aria-hidden="true" id="profile-avatar">VR</span>
-        <span class="profile-name" id="profile-name">Valentina Ruiz</span>
-        <span class="chevron" aria-hidden="true"></span>
-      </summary>
-      <div class="switch-panel">
-        <p class="menu-label eyebrow">Equipo actual</p>
-        <p class="menu-current"><strong id="workspace-team"></strong><span class="role-badge" id="profile-role"></span></p>
-        <ul class="team-list" id="switch-options" aria-label="Cambiar de equipo"></ul>
-        <div class="team-actions">
-          <button type="button" id="open-roster" aria-haspopup="dialog" aria-controls="roster-dialog">Integrantes del equipo</button>
-          <a href="./acceso?crear=1">Crear un equipo</a>
-          <a href="./acceso">Gestionar acceso</a>
-        </div>
-        <div class="menu-divider" role="separator"></div>
-        <button type="button" class="menu-signout" id="sign-out-board">Cerrar sesión</button>
-      </div>
-    </details>
-  </header>
-  <div class="team-context" id="sample-team-context"><strong>Operaciones de clientes</strong><span> · Estudio Norte</span></div>
-  <nav class="navigation" id="board-navigation" aria-label="Navegación principal">
-    <button type="button" id="nav-my" data-view="my" aria-controls="board-view"><span aria-hidden="true">✓</span><span>Mis tareas</span></button>
-    <button type="button" id="nav-team" data-view="team" aria-controls="board-view"><span aria-hidden="true">▦</span><span>Tablero del equipo</span></button>
-    <button type="button" id="nav-inbox" data-view="inbox" aria-controls="inbox-view"><span aria-hidden="true">▱</span><span>Avisos</span></button>
-  </nav>
-  <main id="main" class="keyboard-focus-ring" tabindex="-1">
-    <section class="notice session-change" id="session-change" aria-labelledby="session-change-title" hidden>
-      <h1 id="session-change-title" class="keyboard-focus-ring" tabindex="-1">Tu sesión cambió en otra pestaña.</h1>
-      <p><a href="./acceso">Volvé a entrar</a> para seguir usando el tablero.</p>
-    </section>
-    <section class="page-heading" id="board-heading" aria-labelledby="page-title">
-      <div><p class="eyebrow" id="eyebrow">Operaciones de clientes · Tu equipo</p><h1 id="page-title" class="keyboard-focus-ring" tabindex="-1">Tablero del equipo</h1><p class="subtitle" id="subtitle">Todo el equipo a la vista. Cada tarea, con su responsable.</p></div>
-      <span class="sample">DEMO · 14 OCT 2026</span>
-    </section>
-    <section id="board-view" aria-labelledby="page-title">
-      <button class="assignment-link" id="notice-link" type="button" hidden><span><strong>Tenés una nueva asignación</strong><small>Presupuesto de imprenta · Aviso de ejemplo</small></span><span aria-hidden="true">↗</span></button>
-      <div class="layout">
-        <section class="grid-panel" aria-labelledby="list-title">
-          <div class="toolbar"><div><h2 id="list-title">Tareas del equipo</h2><p class="small" id="count"></p></div><span class="small" id="scope">Operaciones de clientes</span><button class="primary new-task" id="new-task" type="button" aria-haspopup="dialog" aria-controls="create-task-dialog" hidden>Nueva tarea</button></div>
-          <div id="tasks"></div>
-          <p class="grid-foot">Elegí una tarea para ver su contexto y prioridad.</p>
-        </section>
-        <section class="detail" id="detail" aria-label="Detalle de la tarea"></section>
-      </div>
-    </section>
-    <section id="inbox-view" aria-labelledby="page-title" hidden></section>
-    <dialog class="create-task-dialog" id="create-task-dialog" aria-labelledby="create-task-title" aria-describedby="create-task-team">
-      <h2 id="create-task-title">Nueva tarea</h2>
-      <p class="small" id="create-task-team"></p>
-      <form id="create-task-form">
-        <fieldset class="create-task-fields" id="create-task-fields" aria-label="Datos de la tarea">
-          <div class="full-field"><label for="create-title">Título</label><input id="create-title" name="titulo" maxlength="200" required autofocus></div>
-          <div class="full-field"><label for="create-member">Responsable</label><select id="create-member" name="responsable" required></select></div>
-          <div class="full-field"><label for="create-description">Descripción (opcional)</label><textarea id="create-description" name="descripcion" rows="3" maxlength="4000"></textarea></div>
-          <div><label for="create-priority">Prioridad</label><select id="create-priority" name="prioridad"></select></div>
-          <div><label for="create-due">Vencimiento (opcional)</label><input id="create-due" name="vencimiento" type="date"></div>
-        </fieldset>
-        <p class="create-task-status" id="create-task-status" role="status" aria-atomic="true"></p>
-        <div class="create-task-actions">
-          <button id="create-cancel" type="button">Cancelar</button>
-          <button class="primary" id="create-save" type="submit" disabled>Guardar tarea</button>
-        </div>
-      </form>
-    </dialog>
-    <dialog class="create-task-dialog roster-dialog" id="roster-dialog" aria-labelledby="roster-title" aria-describedby="roster-team">
-      <h2 id="roster-title">Integrantes del equipo</h2>
-      <p class="small" id="roster-team"></p>
-      <ul class="roster-list" id="roster-list" aria-label="Integrantes y roles"></ul>
-      <form id="invite-form" class="invite-form" hidden>
-        <h3>Invitar por email</h3>
-        <p class="small">La persona se suma al equipo cuando confirma su enlace de acceso.</p>
-        <fieldset class="create-task-fields" id="invite-fields" aria-label="Datos de la invitación">
-          <div><label for="invite-email">Email</label><input id="invite-email" type="email" name="email" autocomplete="off" required></div>
-          <div><label for="invite-role">Rol</label><select id="invite-role" name="rol"><option value="integrante">Integrante</option><option value="coordinador">Coordinación</option></select></div>
-        </fieldset>
-        <div class="create-task-actions"><button class="primary" type="submit">Enviar invitación</button></div>
-      </form>
-      <p class="create-task-status" id="roster-status" role="status" aria-atomic="true"></p>
-      <form method="dialog" class="create-task-actions"><button type="submit" id="roster-close" autofocus>Cerrar</button></form>
-    </dialog>
-    <p class="feedback board-feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-    <footer class="demo-note" id="board-note"><strong>Demo local · Datos ficticios.</strong> Los cambios se pierden al recargar. Sin inicio de sesión, almacenamiento ni envíos. Las restricciones son solo de esta interfaz: no hay autorización ni aislamiento entre equipos verificados por un servidor. <a href="./acceso">Entrá por email o creá un equipo</a> para usar el tablero en vivo.</footer>
-    <noscript><p class="notice">Activá JavaScript para consultar las tareas de esta demo.</p></noscript>
-  </main>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="ws"><strong>Tablero de tareas</strong> / Equipos y acceso</p></header>
+<main id="contenido">
+<div class="grid">
+<div>
+<p class="eyebrow">Coordinación e integrantes · sin contraseña</p>
+<h1>Tu equipo accede por email. Tú coordinas.</h1>
+<p class="sub">Crea tu tablero de tareas, invita por email y asigna responsables. Cada persona lee el tablero del proyecto, modifica sus tareas asignadas y recibe avisos personales.</p>
+<div class="btns">
+<a class="btn primary" href="./acceso">Lanzar app</a>
+</div>
+<ol class="steps">
+<li><span class="num" aria-hidden="true">1</span><div><strong>Pide tu enlace</strong><p>Escribe nombre@organizacion.com y ábrelo en este dispositivo. Dura 15 minutos, sin contraseña.</p></div></li>
+<li><span class="num" aria-hidden="true">2</span><div><strong>Crea o elige tu equipo</strong><p>Si recibe una invitación, elige el equipo. Si empieza de cero, lo crea y queda como coordinación.</p></div></li>
+<li><span class="num" aria-hidden="true">3</span><div><strong>Invita y asigna</strong><p>La persona se suma cuando confirma su enlace. Coordinación asigna; integrantes actualizan su estado.</p></div></li>
+</ol>
+</div>
+<aside class="card" aria-label="Video de la app en funcionamiento" style="padding:12px">
+<video autoplay muted loop playsinline preload="metadata" style="width:100%;border-radius:8px;background:#000;display:block" aria-label="Muestra de la app sin audio en reproducción automática">
+<source src="./tablero-demo-corto.webm" type="video/webm">
+Tu navegador no reproduce video. La muestra recorre el tablero, el detalle y los avisos.
+</video>
+</aside>
+</div>
+</main>
+<script>
+(function(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){var v=document.querySelector('aside video');if(v){v.removeAttribute('autoplay');v.pause();v.setAttribute('controls','');}}}catch(e){}})();
+</script>
 </body>
 </html>

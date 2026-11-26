@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTestD1 } from '../tools/sqlite-d1.mjs';
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
-import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+import { listarTareas, crearTarea, actualizarTarea, eliminarTarea } from '../functions/_shared/tareas.mjs';
 import { listarAvisos, marcarAvisoLeido } from '../functions/_shared/avisos.mjs';
 import { onRequestDelete as quitarIntegrante } from '../functions/api/equipos/[equipo]/integrantes.js';
 
@@ -97,17 +97,18 @@ test('todo integrante ve los nombres y roles activos, sólo dentro de su equipo'
     const tareas = () => call(listarTareas, request('GET', '/api/equipos/eq-operaciones/tareas', undefined, { cookie }), env, { equipo: 'eq-operaciones' });
     const before = await (await tareas()).json();
 
-    for (const userCookie of [member.cookie, cookie]) {
+    const integrantes = [
+      { id: 'usr-integrante', nombre: 'Integrante Norte', rol: 'integrante' },
+      { id: 'usr-valentina', nombre: 'Valentina Ruiz', rol: 'coordinador' }
+    ];
+    for (const [caso, userCookie, payload] of [
+      ['integrante', member.cookie, { ok: true, integrantes }],
+      ['coordinación', cookie, { ok: true, integrantes, pendientes: [] }]
+    ]) {
       const list = await call(onRequestGet, get('eq-operaciones', { cookie: userCookie }), env, { equipo: 'eq-operaciones' });
-      assert.equal(list.status, 200);
+      assert.equal(list.status, 200, caso);
       assert.equal(list.headers.get('cache-control'), 'no-store');
-      assert.deepEqual(await list.json(), {
-        ok: true,
-        integrantes: [
-          { id: 'usr-integrante', nombre: 'Integrante Norte', rol: 'integrante' },
-          { id: 'usr-valentina', nombre: 'Valentina Ruiz', rol: 'coordinador' }
-        ]
-      });
+      assert.deepEqual(await list.json(), payload, caso);
     }
 
     for (const [equipo, headers, status, error] of [
@@ -288,6 +289,106 @@ test('quitar una membresía revoca sus tareas y sus avisos, sin tocar otras pers
   assert.deepEqual(await notice.json(), { ok: false, error: 'Aviso no encontrado.' });
   assert.deepEqual((await (await listTasks(admin)).json()).tareas,
     before.map(task => task.responsable?.id === 'usr-integrante' ? { ...task, responsable: null } : task));
+});
+
+test('la coordinación crea una tarea sin responsable', async () => {
+  const db = seed();
+  try {
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    for (const [caso, body] of [
+      ['sin campo responsable', { titulo: 'Sin responsable' }],
+      ['responsable vacío', { titulo: 'Responsable vacío', responsable: '' }]
+    ]) {
+      const response = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', body, { cookie }), env, { equipo: 'eq-operaciones' });
+      assert.equal(response.status, 201, caso);
+      const tarea = (await response.json()).tarea;
+      assert.equal(tarea.responsable, null, caso);
+    }
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM notices')[0].total, 0, 'sin responsable no hay aviso');
+  } finally {
+    db.close();
+  }
+});
+
+test('la coordinación elimina una tarea en cualquier estado y sus avisos; el resto queda igual', async () => {
+  const db = seed();
+  try {
+    const admin = await sessionFor(db, 'usr-valentina');
+    const member = await sessionFor(db, 'usr-integrante');
+    for (const estado of ['pendiente', 'en curso', 'completada', 'cancelada']) {
+      const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', {
+        titulo: `Tarea en ${estado}`, responsable: 'usr-integrante'
+      }, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones' });
+      assert.equal(created.status, 201);
+      const tarea = (await created.json()).tarea;
+      if (estado !== 'pendiente') {
+        const moved = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, { estado }, { cookie: member.cookie }), member.env, { equipo: 'eq-operaciones', tarea: tarea.id });
+        assert.equal(moved.status, 200);
+      }
+      assert.equal(db.query(`SELECT COUNT(*) AS total FROM notices WHERE task_id = '${tarea.id}'`)[0].total, 1);
+
+      const removed = await call(eliminarTarea, request('DELETE', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, undefined, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones', tarea: tarea.id });
+      assert.equal(removed.status, 200, estado);
+      assert.deepEqual(await removed.json(), { ok: true });
+      assert.equal(db.query(`SELECT COUNT(*) AS total FROM tasks WHERE id = '${tarea.id}'`)[0].total, 0);
+      assert.equal(db.query(`SELECT COUNT(*) AS total FROM notices WHERE task_id = '${tarea.id}'`)[0].total, 0, 'los avisos de la tarea se borran con ella');
+    }
+    assert.equal(db.query('SELECT COUNT(*) AS total FROM tasks')[0].total, 3, 'las demás tareas quedan');
+  } finally {
+    db.close();
+  }
+});
+
+test('borrados de tareas rechazados dejan filas y avisos intactos', async () => {
+  const db = seed();
+  try {
+    const admin = await sessionFor(db, 'usr-valentina');
+    const member = await sessionFor(db, 'usr-integrante');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', { titulo: 'Tarea con aviso', responsable: 'usr-integrante' }, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    const beforeTasks = JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id'));
+    const beforeNotices = JSON.stringify(db.query('SELECT * FROM notices ORDER BY id'));
+
+    for (const [caso, session, params, status, error] of [
+      ['integrante que no coordina', member, { equipo: 'eq-operaciones', tarea: tarea.id }, 403, 'Sólo la coordinación puede eliminar tareas.'],
+      ['tarea de otro equipo', admin, { equipo: 'eq-operaciones', tarea: 'TSK-9999' }, 404, 'Tarea no encontrada.']
+    ]) {
+      const response = await call(eliminarTarea, request('DELETE', `/api/equipos/${params.equipo}/tareas/${params.tarea}`, undefined, { cookie: session.cookie }), session.env, params);
+      assert.equal(response.status, status, caso);
+      assert.deepEqual(await response.json(), { ok: false, error }, caso);
+    }
+    const anonymous = await call(eliminarTarea, request('DELETE', `/api/equipos/eq-operaciones/tareas/${tarea.id}`), admin.env, { equipo: 'eq-operaciones', tarea: tarea.id });
+    assert.equal(anonymous.status, 401);
+    assert.equal(JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id')), beforeTasks, 'las tareas no cambiaron');
+    assert.equal(JSON.stringify(db.query('SELECT * FROM notices ORDER BY id')), beforeNotices, 'los avisos no cambiaron');
+  } finally {
+    db.close();
+  }
+});
+
+test('una edición rechazada deja la tarea y sus avisos intactos', async () => {
+  const db = seed();
+  try {
+    const admin = await sessionFor(db, 'usr-valentina');
+    const member = await sessionFor(db, 'usr-integrante');
+    const created = await call(crearTarea, request('POST', '/api/equipos/eq-operaciones/tareas', { titulo: 'Tarea editable', responsable: 'usr-integrante' }, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones' });
+    const tarea = (await created.json()).tarea;
+    const beforeTasks = JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id'));
+    const beforeNotices = JSON.stringify(db.query('SELECT * FROM notices ORDER BY id'));
+    for (const [caso, session, body, status] of [
+      ['título vacío', admin, { titulo: '   ' }, 400],
+      ['responsable ajeno', admin, { responsable: 'usr-otro' }, 400],
+      ['campo desconocido', admin, { titular: 'x' }, 403],
+      ['integrante editando', member, { titulo: 'Cambio ajeno' }, 403]
+    ]) {
+      const response = await call(actualizarTarea, request('PATCH', `/api/equipos/eq-operaciones/tareas/${tarea.id}`, body, { cookie: session.cookie }), session.env, { equipo: 'eq-operaciones', tarea: tarea.id });
+      assert.equal(response.status, status, caso);
+    }
+    assert.equal(JSON.stringify(db.query('SELECT * FROM tasks ORDER BY id')), beforeTasks);
+    assert.equal(JSON.stringify(db.query('SELECT * FROM notices ORDER BY id')), beforeNotices);
+  } finally {
+    db.close();
+  }
 });
 
 test('una tarea de otro equipo no existe para este equipo', async () => {

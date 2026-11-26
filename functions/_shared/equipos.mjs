@@ -67,6 +67,18 @@ export async function verEquipo({ request, env, params }) {
   return json({ ok: true, equipo: view(team) });
 }
 
+export async function actualizarPerfil({ request, env }) {
+  if (!isSameOrigin(request, env)) return error('Origen no permitido.', 403);
+  const session = await readSession(request, env);
+  if (!session) return noSession();
+  const { body, failure } = await readFields(request, ['nombreVisible']);
+  if (failure) return failure;
+  const displayName = cleanName(body.nombreVisible);
+  if (!validName(displayName)) return error('Escribí un nombre visible de hasta 100 caracteres.', 400);
+  await env.DB.prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(displayName, session.user_id).run();
+  return json({ ok: true, nombre: displayName });
+}
+
 export async function listarIntegrantes({ request, env, params }) {
   const { session, team, failure } = await requireTeam(request, env, params);
   if (failure) return failure;
@@ -78,7 +90,17 @@ export async function listarIntegrantes({ request, env, params }) {
       AND EXISTS (SELECT 1 FROM memberships WHERE team_id = m.team_id AND user_id = ?)
     ORDER BY u.display_name COLLATE NOCASE, u.id
   `).bind(team.id, session.user_id).all();
-  return json({ ok: true, integrantes: results });
+  // Pending invitations only reach coordination (P4): an integrante's roster
+  // response has no pendientes key at all, so the invited addresses stay private.
+  if (team.role !== 'coordinador') return json({ ok: true, integrantes: results });
+  const { results: pendientes } = await env.DB.prepare(`
+    SELECT i.email_normalized AS email, u.display_name AS nombre, i.role AS rol, i.created_at AS creado
+    FROM pending_team_invites i
+    LEFT JOIN users u ON u.email_normalized = i.email_normalized
+    WHERE i.team_id = ?
+    ORDER BY i.created_at, i.email_normalized
+  `).bind(team.id).all();
+  return json({ ok: true, integrantes: results, pendientes });
 }
 
 // Check coordination again inside the write so concurrent demotion or
@@ -103,12 +125,15 @@ async function rosterConflict(env, session, team) {
 export async function invitarIntegrante({ request, env, params, waitUntil }) {
   const { team, session, failure } = await requireTeam(request, env, params, true);
   if (failure) return failure;
-  const fields = await readFields(request, ['email', 'rol']);
+  const fields = await readFields(request, ['email', 'rol', 'nombre', 'mensaje']);
   if (fields.failure) return fields.failure;
   const email = normalizeEmail(fields.body.email);
   const role = fields.body.rol;
+  const nombre = cleanName(fields.body.nombre);
+  const mensaje = typeof fields.body.mensaje === 'string' ? fields.body.mensaje.trim().slice(0, 1000) : '';
   if (!email) return error('Revisá la dirección de email.', 400);
   if (!validRole(role)) return error('Elegí un rol válido.', 400);
+  if (nombre && !validName(nombre)) return error('Escribí un nombre de hasta 100 caracteres.', 400);
   if (!mailConfigured(env)) return error('El envío de invitaciones no está disponible.', 503);
   const result = await env.DB.prepare(`
     INSERT INTO pending_team_invites (team_id, email_normalized, role, created_at)
@@ -123,7 +148,23 @@ export async function invitarIntegrante({ request, env, params, waitUntil }) {
   if (result.meta.changes !== 1) {
     return await rosterConflict(env, session, team) ?? error('Esa persona ya pertenece al equipo.', 409);
   }
-  await issueLoginLink(env, { email, waitUntil });
+  // D3: the invitation link is the current single-use 15-minute access link.
+  // D2: the coordinator's optional message and the invited name ride along in
+  // the invitation email through the same issuance path as any other link.
+  await issueLoginLink(env, {
+    email,
+    waitUntil,
+    context: { nombre, mensaje, equipoNombre: team.name, invitaPor: session.display_name }
+  });
+  // The coordinator-provided name becomes the provisioned user's display name,
+  // without ever replacing a name the person already chose for themselves.
+  if (nombre) {
+    const provisional = email.split('@')[0].slice(0, 100);
+    await env.DB
+      .prepare('UPDATE users SET display_name = ? WHERE email_normalized = ? AND display_name = ?')
+      .bind(nombre, email, provisional)
+      .run();
+  }
   return json({ ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' }, 202);
 }
 
