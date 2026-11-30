@@ -60,7 +60,7 @@ h1, h2, h3 { font-weight: 650; }
 .profile-menu { margin-left: auto; }
 .profile-menu summary { gap: 9px; }
 .profile-menu .profile-name { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
-.profile-menu .switch-panel { right: 0; left: auto; min-width: min(300px, calc(100vw - 32px)); }
+.profile-menu .switch-panel { right: 0; left: auto; min-width: min(390px, calc(100vw - 32px)); }
 .menu-label { margin: 2px 0 4px; }
 .menu-current { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
 .menu-current strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -84,8 +84,8 @@ h1, h2, h3 { font-weight: 650; }
 .menu-team-sub { display: flex; align-items: center; gap: 4px; padding: 0 6px 2px 54px; }
 .menu-team-role { font-size: 12px; color: var(--muted); min-width: 13ch; }
 .menu-team-stat { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; color: var(--muted); border-radius: 6px; padding: 4px 6px; }
-.menu-team-members { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
-.menu-team-members:hover { color: var(--accent); background: rgb(85 53 183 / 10%); }
+.menu-team-members { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid #d5d2e0; border-radius: 8px; background: #fff; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+.menu-team-members:hover { color: var(--accent); border-color: #ada0d5; background: var(--tint); }
 .menu-settings { margin: 10px 14px 4px; display: flex; align-items: center; gap: 8px; width: calc(100% - 28px); min-height: 44px; padding: 8px 10px; font-size: 12.5px; font-weight: 650; color: var(--ink); background: none; border: 0; border-radius: 7px; text-align: left; }
 .menu-settings:hover { background: var(--tint); color: var(--accent); }
 .menu-soon { margin: 10px 14px 4px; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 12.5px; color: var(--muted); }
@@ -98,6 +98,8 @@ h1, h2, h3 { font-weight: 650; }
 .navigation button[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 750; }
 .navigation button:hover { background: #f0edf5; }
 .navigation button > span:first-child { font-size: 20px; line-height: 1; }
+/* S12: a subtle pill on the Avisos entry counts pending notices. */
+.nav-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 750; line-height: 1; }
 main { max-width: 1600px; margin: auto; padding: 24px 40px; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
 .eyebrow { text-transform: uppercase; letter-spacing: 1.4px; font-size: 11px; font-weight: 750; color: var(--muted); }
@@ -137,6 +139,7 @@ tr[data-task] { cursor: pointer; }
 .edit-task { color: var(--accent); }
 .edit-task + .delete-task { margin-left: 8px; }
 .delete-task { color: #8f272c; }
+th.row-actions, td.row-actions { width: 1%; text-align: right; white-space: nowrap; }
 .pending-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid #ebd19a; border-radius: 999px; background: #fff2d6; color: #754614; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .my-task-link { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 4px 2px; background: none; color: var(--accent); font-size: 13px; font-weight: 650; }
 .my-task-link:hover { background: none; text-decoration: underline; }
@@ -175,7 +178,7 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
 .create-task-dialog h2 { margin: 0 0 3px; }
 .create-task-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; padding: 0; border: 0; margin: 16px 0 0; }
 .create-task-fields .full-field { grid-column: 1 / -1; }
-.create-task-fields input, .create-task-fields textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px; border: 1px solid #92929f; border-radius: 6px; background: white; color: inherit; font: inherit; }
+.create-task-fields input, .create-task-fields textarea, .full-field input, .full-field textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px; border: 1px solid #92929f; border-radius: 6px; background: white; color: inherit; font: inherit; }
 .create-task-fields textarea { resize: vertical; }
 .create-task-status { font-size: 13px; color: var(--muted); }
 .create-task-status:not(:empty) { margin-top: 12px; }
@@ -261,7 +264,8 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
   .notice { padding: 12px; font-size: 12px; }
   .local-note { font-size: 11px; }
   .navigation { position: fixed; bottom: 0; left: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #fff; border-top: 1px solid var(--line); padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); z-index: 2; }
-  .navigation button { min-height: 58px; flex-direction: column; padding: 7px 4px; gap: 4px; font-size: 11px; }
+  .navigation button { position: relative; min-height: 58px; flex-direction: column; padding: 7px 4px; gap: 4px; font-size: 11px; }
+  .nav-badge { position: absolute; top: 7px; right: 14px; }
   .demo-note { font-size: 11px; }
   .inbox-card { padding: 18px; }
 }
@@ -271,7 +275,7 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
   .switch-panel { inset-inline: 0; }
   .create-task-dialog { padding: 16px; }
   .create-task-fields { grid-template-columns: minmax(0, 1fr); }
-  .create-task-fields input, .create-task-fields textarea, .create-task-fields select { font-size: 16px; }
+  .create-task-fields input, .create-task-fields textarea, .create-task-fields select, .full-field input, .full-field textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

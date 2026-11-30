@@ -29,7 +29,6 @@
         <button type="button" class="menu-settings" id="open-settings"><span aria-hidden="true">⚙</span>Ajustes</button>
         <div class="team-actions">
           <a href="./acceso?crear=1">＋ Crear equipo</a>
-          <a href="./acceso">✉ Acceso</a>
         </div>
         <div class="menu-divider" role="separator"></div>
         <button type="button" class="menu-signout" id="sign-out-board">Cerrar sesión</button>
@@ -40,7 +39,7 @@
   <nav class="navigation" id="board-navigation" aria-label="Navegación principal">
     <button type="button" id="nav-my" data-view="my" aria-controls="board-view"><span aria-hidden="true">✓</span><span>Mis tareas</span></button>
     <button type="button" id="nav-team" data-view="team" aria-controls="board-view"><span aria-hidden="true">▦</span><span>Tablero del equipo</span></button>
-    <button type="button" id="nav-inbox" data-view="inbox" aria-controls="inbox-view"><span aria-hidden="true">▱</span><span>Avisos</span></button>
+    <button type="button" id="nav-inbox" data-view="inbox" aria-controls="inbox-view"><span aria-hidden="true">▱</span><span>Avisos</span><span class="nav-badge" id="nav-inbox-count" hidden aria-hidden="true"></span></button>
   </nav>
   <main id="main" class="keyboard-focus-ring" tabindex="-1">
     <section class="notice session-change" id="session-change" aria-labelledby="session-change-title" hidden>

@@ -32,6 +32,7 @@ test('team links resolve to the board, never to the landing', async () => {
   assert.equal(api.teamBoardUrl('eq-1'), './tablero?vista=mis-tareas&equipo=eq-1');
   const tablero = await readFile(new URL('../public/tablero.html', import.meta.url), 'utf8');
   assert.ok(tablero.includes('href="./acceso"'), './acceso keeps working from /tablero');
+  assert.ok(!tablero.includes('✉ Acceso'), 'S14: the user menu no longer duplicates access');
 });
 
 test('the landing launches the app through access, not straight to the board', async () => {
@@ -96,7 +97,7 @@ test('status updates accept only an assigned task; rejected updates leave all st
   });
   assert.deepEqual(board.snapshot(), before);
   assert.deepEqual(board.updateStatus('OPS-041', 'Hecha'), {
-    ok: true, message: 'Estado actualizado en esta demo: OPS-041 · Hecha.'
+    ok: true, message: 'Estado actualizado en esta demo: Finalizar la guía de bienvenida · Hecha.'
   });
   const expected = structuredClone(before);
   expected.tasks.find(task => task.id === 'OPS-041').status = 'Hecha';
@@ -280,8 +281,8 @@ for (const [name, { run, request, denied }] of Object.entries(writeActions)) {
 test('an unchanged live session still creates and updates tasks', async t => {
   const server = liveApi(t);
   const board = await liveBoard();
-  assert.deepEqual(await writeActions.create.run(board), { ok: true, id: 'TSK-002', message: 'Tarea TSK-002 creada.' });
-  assert.deepEqual(await writeActions.update.run(board), { ok: true, message: 'Tarea TSK-001 actualizada: Hecha.' });
+  assert.deepEqual(await writeActions.create.run(board), { ok: true, id: 'TSK-002', message: 'Tarea «Nueva tarea» creada.' });
+  assert.deepEqual(await writeActions.update.run(board), { ok: true, message: 'Tarea «Tarea propia» actualizada: Hecha.' });
   assert.deepEqual(server.requests.slice(2), [
     ['GET', '/api/equipos'], writeActions.create.request.slice(0, 2),
     ['GET', '/api/equipos'], writeActions.update.request.slice(0, 2)
@@ -300,7 +301,7 @@ test('an unavailable live session check blocks the write without latching the no
   assert.deepEqual(await writeActions.create.run(board), { ok: false, message: 'No pudimos verificar tu sesión. Probá de nuevo.' });
   assertUnchanged(board, server, before, stored);
   server.sessionStatus = 200;
-  assert.deepEqual(await writeActions.create.run(board), { ok: true, id: 'TSK-002', message: 'Tarea TSK-002 creada.' });
+  assert.deepEqual(await writeActions.create.run(board), { ok: true, id: 'TSK-002', message: 'Tarea «Nueva tarea» creada.' });
   assert.equal(server.writes.length, 1);
 });
 
@@ -363,7 +364,7 @@ test('live editTask saves through the existing PATCH and refreshes the board', a
   const board = await liveBoard();
   const fields = { titulo: 'Título editado', descripcion: 'Descripción editada', prioridad: 'alta', vencimiento: '2026-11-02', responsable: liveMember.id };
   const result = await board.editTask('TSK-001', fields);
-  assert.deepEqual(result, { ok: true, id: 'TSK-001', message: 'Tarea TSK-001 actualizada.' });
+  assert.deepEqual(result, { ok: true, id: 'TSK-001', message: 'Tarea «Título editado» actualizada.' });
   assert.deepEqual(server.writes, [['PATCH', `${taskPath}/TSK-001`, fields]]);
   const updated = board.visibleTasks().find(task => task.id === 'TSK-001');
   assert.equal(updated.title, 'Título editado');
@@ -377,7 +378,7 @@ test('live deleteTask removes a task in any status and refreshes the board', asy
     const server = liveApi(t);
     server.tasks[0] = { ...server.tasks[0], estado };
     const board = await liveBoard();
-    assert.deepEqual(await board.deleteTask('TSK-001'), { ok: true, message: 'Tarea TSK-001 eliminada del tablero.' }, estado);
+    assert.deepEqual(await board.deleteTask('TSK-001'), { ok: true, message: 'Tarea «Tarea propia» eliminada del tablero.' }, estado);
     assert.deepEqual(server.writes, [['DELETE', `${taskPath}/TSK-001`]]);
     assert.deepEqual(server.tasks, []);
     const state = board.snapshot();
@@ -417,7 +418,7 @@ test('S1: removing an integrante releases their tasks; a board refresh shows Sin
   assert.equal((await board.removeMember('usr-paula')).ok, true);
   // The loaded snapshot still shows the removed member until the page refreshes it.
   assert.equal(board.visibleTasks().find(task => task.id === 'TSK-009').owner, 'Paula Suárez');
-  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea TSK-001', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
+  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea «Tarea propia»', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
   await board.refresh();
   const released = board.visibleTasks().find(task => task.id === 'TSK-009');
   assert.equal(released.owner, 'Sin asignar');
@@ -473,7 +474,7 @@ test('live coordination updates the status of any task on the team board', async
   const server = liveApi(t);
   server.tasks.push({ id: 'TSK-003', titulo: 'Tarea de otra persona', estado: 'pendiente', prioridad: 'media', responsable: { id: 'usr-otra', nombre: 'Otra Persona' } });
   const board = await liveBoard();
-  assert.deepEqual(await board.updateStatus('TSK-003', 'En revisión'), { ok: true, message: 'Tarea TSK-003 actualizada: En revisión.' });
+  assert.deepEqual(await board.updateStatus('TSK-003', 'En revisión'), { ok: true, message: 'Tarea «Tarea de otra persona» actualizada: En revisión.' });
   assert.deepEqual(server.writes, [['PATCH', `${taskPath}/TSK-003`, { estado: 'en revision' }]]);
   assert.equal(board.visibleTasks().find(task => task.id === 'TSK-003').status, 'En revisión');
 });
@@ -504,7 +505,7 @@ test('S1: programmatic focus keeps working for readers while the ring stays keyb
   assert.match(acceso, /<h2 id="session-title" class="keyboard-focus-ring" tabindex="-1">Elegí tu equipo<\/h2>/, 'S1: the access heading stays a script focus target');
 });
 
-test('S2: the whole row and card open the detail; the title button stays the only tab stop', async () => {
+test('S2: the whole row and card open the detail; rows add no tab stop of their own', async () => {
   const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('<tr data-task-id="${task.id}" data-task="${task.id}"'), 'S2: desktop rows carry data-task');
   assert.ok(source.includes('<article class="task-card${teamView ? \' team-task-card\' : \'\'}" data-task-id="${task.id}" data-task="${task.id}"'), 'S2: mobile cards carry data-task');
@@ -539,7 +540,7 @@ test('a rejected live edit leaves the stored task and the board unchanged', asyn
 
 test('opening a live notice deletes it server-side and empties the inbox', async t => {
   const server = liveApi(t);
-  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea TSK-001', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
+  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea «Tarea propia»', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
   const board = await liveBoard();
   assert.equal(board.snapshot().notices.length, 1);
   await board.openNotice('AVS-1');
@@ -553,7 +554,7 @@ test('opening a live notice deletes it server-side and empties the inbox', async
 
 test('a failed notice delete keeps the notice and the current view', async t => {
   const server = liveApi(t);
-  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea TSK-001', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
+  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea «Tarea propia»', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
   server.denyNoticeDelete = true;
   const board = await liveBoard();
   const before = board.snapshot();
@@ -603,4 +604,39 @@ test('S1/S9 wiring: the page reloads the live board after roster and perfil chan
   const taskInvite = source.match(/taskInviteForm\.addEventListener\('submit'[\s\S]*?\n\}\);/)?.[0] ?? '';
   assert.ok(taskInvite.includes('nombre: fields.nombre'), 'PRESERVE: the nueva-tarea modal keeps its own fields');
   assert.ok(taskInvite.includes('mensaje: fields.mensaje'), 'PRESERVE: the nueva-tarea modal still sends its mensaje');
+});
+
+test('feedback: row actions, empty copy, inbox badge, wider user card and title-first copy', async () => {
+  const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../public/tablero.html', import.meta.url), 'utf8');
+  const state = await readFile(new URL('../public/board-state.mjs', import.meta.url), 'utf8');
+  // S3: coordination gets the same edit and delete controls on each team row.
+  const renderTable = source.match(/function renderTable\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.ok(renderTable, 'renderTable exists');
+  assert.ok(renderTable.includes('data-edit="${escape(task.id)}"'), 'S3: rows carry the edit control');
+  assert.ok(renderTable.includes('data-delete="${escape(task.id)}"'), 'S3: rows carry the delete control');
+  assert.ok(renderTable.includes('aria-label="Editar la tarea: ${escape(task.title)}"'), 'S3: the row control names the task by title');
+  assert.ok(css.includes('.row-actions'), 'S3: the actions cell is styled');
+  // S7: each view has its own empty copy.
+  assert.ok(source.includes('No hay tareas para mostrar en el tablero del equipo'), 'S7: the team view has its own empty copy');
+  assert.ok(source.includes('Consultá el tablero del equipo'), 'S7: the My tasks copy keeps the pointer');
+  // S12: a subtle badge counts pending avisos on the navigation entry.
+  assert.ok(html.includes('id="nav-inbox-count"'), 'S12: the nav badge exists');
+  assert.ok(css.includes('.nav-badge'), 'S12: the badge is styled');
+  assert.ok(source.includes("$('nav-inbox-count')"), 'S12: render updates the badge');
+  // S14: the user menu stops duplicating access.
+  assert.ok(!html.includes('✉ Acceso'), 'S14: the Acceso entry is gone');
+  assert.ok(html.includes('Crear equipo'), 'S14: creating a team stays reachable');
+  // S13: copy addressed to the user names the task, never its id.
+  assert.ok(!source.includes('la tarea ${task.id}'), 'S13: the delete confirm uses the title');
+  assert.ok(!source.includes('<span class="eyebrow">${selected.id}</span>'), 'S13: the detail header drops the raw id');
+  assert.ok(!state.includes('en esta demo: ${id}'), 'S13: the demo status message uses the title');
+  // S2: the settings input shares the form control styling.
+  assert.ok(css.includes('.full-field input'), 'S2: the settings input is styled like every other field');
+  // S5: the user card grows 30%.
+  assert.ok(css.includes('min(390px, calc(100vw - 32px))'), 'S5: the profile panel is 30% wider');
+  // S6: the members control reads as a button.
+  const members = css.match(/\.menu-team-members \{[^}]*\}/)?.[0] ?? '';
+  assert.match(members, /border: 1px solid/, 'S6: the members control shows a border');
 });

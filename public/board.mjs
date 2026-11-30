@@ -449,11 +449,16 @@ function detailContent(task, { inline = false, teamView = false } = {}) {
 }
 
 function renderTable(tasks, selectedId, teamView) {
+  // S3: coordination gets the same edit and delete controls on each team
+  // row, with the same guard as the detail card; the click delegation acts
+  // on them before the row toggle.
+  const actions = teamView && board.canCreateTasks;
+  const controls = task => actions ? `<td class="row-actions"><button class="edit-task" type="button" data-edit="${escape(task.id)}" aria-label="Editar la tarea: ${escape(task.title)}">${PENCIL_ICON}<span>Editar</span></button><button class="delete-task" type="button" data-delete="${escape(task.id)}" aria-label="Eliminar del tablero la tarea: ${escape(task.title)}">${TRASH_ICON}<span>Eliminar</span></button></td>` : '';
   return `<div class="scroll" tabindex="0" role="region" aria-label="${teamView ? 'Tabla de tareas del equipo' : 'Tabla de mis tareas'}"><table${teamView ? ' class="team-task-table"' : ''}>
-    <thead><tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col">Prioridad</th>${teamView ? '<th scope="col">Responsable</th>' : ''}<th scope="col">Vencimiento</th></tr></thead>
+    <thead><tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col">Prioridad</th>${teamView ? '<th scope="col">Responsable</th>' : ''}<th scope="col">Vencimiento</th>${actions ? '<th scope="col" class="row-actions">Acciones</th>' : ''}</tr></thead>
     <tbody>${tasks.map(task => `<tr data-task-id="${task.id}" data-task="${task.id}" class="${task.id === selectedId ? 'selected' : ''}">
       <td><button class="task" type="button" id="toggle-${task.id}" data-task="${task.id}" aria-pressed="${task.id === selectedId}" aria-controls="detail">${escape(task.title)}<span class="task-id">${task.id}</span></button></td>
-      <td>${badge(task)}</td><td>${priorityBadge(task)}</td>${teamView ? `<td class="owner">${owner(task)}</td>` : ''}<td class="due">${due(task)}</td>
+      <td>${badge(task)}</td><td>${priorityBadge(task)}</td>${teamView ? `<td class="owner">${owner(task)}</td>` : ''}<td class="due">${due(task)}</td>${controls(task)}
     </tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -524,7 +529,7 @@ function renderInbox(state) {
     <h2>Una tarea tiene tu nombre.</h2>
     <p>${escape(state.notice.assignedBy)} te asignó una tarea en ${escape(state.team.name)}.</p>
     <h3>${escape(task.title)}</h3><p>${escape(task.description)}</p>
-    <p class="inbox-meta">${task.id} · Vence el ${escape(formatDate(task.due))} · Prioridad ${escape(task.priority.toLowerCase())}</p>
+    <p class="inbox-meta">Vence el ${escape(formatDate(task.due))} · Prioridad ${escape(task.priority.toLowerCase())}</p>
     <button type="button" class="primary" id="open-assignment">Abrir tu tarea</button>
     <p class="local-note">Un aviso de ejemplo. No hay mensajes en vivo ni se envió ninguna notificación.</p>
   </article>`;
@@ -552,6 +557,12 @@ function render() {
   $('inbox-view').hidden = !inbox;
   newTaskButton.hidden = !teamView || !board.canCreateTasks;
   newTaskButton.disabled = switchingTeam;
+  // S12: a subtle badge on the Avisos entry counts what the member has not
+  // seen yet; the inbox view itself keeps announcing its own totals.
+  const pending = demo ? (state.notice ? 1 : 0) : (state.notices ?? []).filter(notice => !notice.leido).length;
+  const inboxCount = $('nav-inbox-count');
+  inboxCount.hidden = pending === 0;
+  inboxCount.textContent = pending > 9 ? '9+' : String(pending);
   if (inbox) { renderInbox(state); return; }
   $('notice-link').hidden = state.view !== 'my' || !state.notice;
   if (!demo && state.notice) {
@@ -562,12 +573,14 @@ function render() {
   $('count').textContent = `${tasks.length} tareas · ${state.view === 'my' ? 'asignadas a vos' : 'equipo actual'}`;
   $('tasks').innerHTML = tasks.length
     ? (mobile.matches ? renderCards(tasks, state.selectedTaskId, teamView) : renderTable(tasks, state.selectedTaskId, teamView))
-    : '<p class="empty">No hay tareas para mostrar en esta vista. Consultá el tablero del equipo.</p>';
+    : `<p class="empty">${teamView ? 'No hay tareas para mostrar en el tablero del equipo todavía.' : 'No hay tareas para mostrar en esta vista. Consultá el tablero del equipo.'}</p>`;
   const selected = board.selectedTask();
   const detail = $('detail');
   detail.hidden = mobile.matches || !selected;
-  detail.innerHTML = detail.hidden ? '' : `<div class="detail-top"><span class="eyebrow">${selected.id}</span>
-    <div class="detail-actions"><span class="small">Detalle de la tarea</span><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
+  // S13: the detail header names the task, never its raw id; a small
+  // caption replaces the id eyebrow.
+  detail.innerHTML = detail.hidden ? '' : `<div class="detail-top"><span class="small">Detalle de la tarea</span>
+    <div class="detail-actions"><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
   </div><h2 id="detail-title" class="keyboard-focus-ring" tabindex="-1">${escape(selected.title)}</h2>${detailContent(selected, { teamView })}`;
 }
 
@@ -728,7 +741,7 @@ async function confirmDeleteTask(id) {
   if (!board.canCreateTasks || switchingTeam || taskDraft) return;
   const task = board.visibleTasks().find(item => item.id === id);
   if (!task) return;
-  if (!window.confirm(`¿Eliminar del tablero la tarea ${task.id}? Se borra para todo el equipo y no se puede deshacer.`)) return;
+  if (!window.confirm(`¿Eliminar del tablero la tarea «${task.title}»? Se borra para todo el equipo y no se puede deshacer.`)) return;
   const deletingBoard = board;
   let result;
   try {
@@ -819,6 +832,8 @@ $('board-view').addEventListener('click', event => {
     void confirmDeleteTask(trash.dataset.delete);
     return;
   }
+  // A miss inside the actions cell never toggles the row behind it.
+  if (event.target.closest('.row-actions')) return;
   const button = event.target.closest('[data-task]');
   if (!button) return;
   // A tap inside an open inline detail acts on the detail itself, never on the row.

@@ -206,7 +206,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const created = toTask(result.payload.tarea, state.team.id);
       state.tasks.push(created);
-      return { ok: true, id: created.id, message: `Tarea ${created.id} creada.` };
+      return { ok: true, id: created.id, message: `Tarea «${created.title}» creada.` };
     },
     // Coordinator edit: saves through the existing PATCH and refreshes the
     // stored task so the board reflects the change without a reload.
@@ -215,7 +215,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const updated = toTask(result.payload.tarea, state.team.id);
       state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
-      return { ok: true, id: updated.id, message: `Tarea ${id} actualizada.` };
+      return { ok: true, id: updated.id, message: `Tarea «${updated.title}» actualizada.` };
     },
     // Coordination clears tasks off the team board in any status (D1). The
     // client guard mirrors the server rules so a refused delete never leaves
@@ -228,7 +228,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       state.tasks = state.tasks.filter((item) => item.id !== id);
       if (state.selectedTaskId === id) state.selectedTaskId = null;
-      return { ok: true, message: `Tarea ${id} eliminada del tablero.` };
+      return { ok: true, message: `Tarea «${task.title}» eliminada del tablero.` };
     },
     snapshot: () => structuredClone(state),
     visibleTasks: () => structuredClone(visible()),
@@ -289,7 +289,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const updated = toTask(result.payload.tarea, state.team.id);
       state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
-      return { ok: true, message: `Tarea ${id} actualizada: ${status}.` };
+      return { ok: true, message: `Tarea «${task.title}» actualizada: ${status}.` };
     }
   };
 }
