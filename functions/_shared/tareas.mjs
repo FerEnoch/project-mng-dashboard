@@ -4,7 +4,7 @@
 
 import { json, readJson, readSession, findTeam, randomToken, appOrigin } from './access.mjs';
 import { crearAviso } from './avisos.mjs';
-import { mailConfigured, sendAssignmentNotice, sendEditNotice } from './mail.mjs';
+import { mailConfigured, sendAssignmentNotice, sendEditNotice, sendDeletionNotice } from './mail.mjs';
 
 export const ESTADOS = ['pendiente', 'en curso', 'en revision', 'completada', 'cancelada'];
 export const PRIORIDADES = ['baja', 'media', 'alta'];
@@ -98,7 +98,6 @@ async function notifyMember(env, { userId, teamId, teamName, task, kind, waitUnt
   const delivery = sendEmail(env, {
     to: member.email_normalized,
     taskTitle: task.title,
-    taskId: task.id,
     teamName,
     link: `${appOrigin(env)}/`,
     idempotencyKey: notice.id
@@ -116,6 +115,23 @@ async function notifyAssignee(env, { userId, actorId, teamId, teamName, task, wa
 async function notifyEdit(env, { userId, actorId, teamId, teamName, task, waitUntil }) {
   if (!userId || userId === actorId) return null;
   return notifyMember(env, { userId, teamId, teamName, task, kind: 'edicion', waitUntil, sendEmail: sendEditNotice });
+}
+
+// S10: a deletion has no in-app notice -- the cascade of 0003_avisos.sql
+// removes the task's avisos with the task -- so the assignee learns by email
+// alone. There is no link either, because the task no longer exists.
+async function notifyDeletion(env, { userId, actorId, teamName, taskTitle, waitUntil }) {
+  if (!userId || userId === actorId) return;
+  const member = await env.DB.prepare('SELECT email_normalized FROM users WHERE id = ?').bind(userId).first();
+  if (!member || !mailConfigured(env)) return;
+  const delivery = sendDeletionNotice(env, {
+    to: member.email_normalized,
+    taskTitle,
+    teamName,
+    idempotencyKey: `DEL-${randomToken(5).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`
+  });
+  if (typeof waitUntil === 'function') waitUntil(delivery.catch(() => undefined));
+  else await delivery.catch(() => undefined);
 }
 
 export async function listarTareas({ request, env, params }) {
@@ -278,8 +294,10 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
 }
 
 // Coordination clears tasks off the board in any status (D1). The delete is
-// a hard delete: the notices cascade of 0003_avisos.sql removes the task's avisos.
-export async function eliminarTarea({ request, env, params }) {
+// a hard delete: the notices cascade of 0003_avisos.sql removes the task's
+// avisos, so the assignee is told by email alone (S10), without a link to a
+// task that no longer exists.
+export async function eliminarTarea({ request, env, params, waitUntil }) {
   const context = await requireTeam(request, env, params);
   if (context.failure) return context.failure;
 
@@ -293,5 +311,12 @@ export async function eliminarTarea({ request, env, params }) {
     .prepare('DELETE FROM tasks WHERE id = ? AND team_id = ?')
     .bind(params.tarea, context.team.id)
     .run();
+  await notifyDeletion(env, {
+    userId: current.assignee_id,
+    actorId: context.session.user_id,
+    teamName: context.team.name,
+    taskTitle: current.title,
+    waitUntil
+  });
   return json({ ok: true });
 }

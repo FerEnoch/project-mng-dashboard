@@ -10,7 +10,8 @@ import { json, isSameOrigin, readJson, readSession, randomToken } from './access
 export async function crearAviso(env, { userId, actorId, teamId, task, kind = 'asignacion' }) {
   if (!userId || userId === actorId) return null;
   const id = `AVS-${randomToken(5).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
-  const title = `${kind === 'edicion' ? 'Editaron' : 'Te asignaron'} la tarea ${task.id}`;
+  // S13: the notice addresses the member by the task's title, never by its id.
+  const title = `${kind === 'edicion' ? 'Editaron' : 'Te asignaron'} la tarea ${task.title}`;
   const body = task.title;
   const now = new Date().toISOString();
   await env.DB
