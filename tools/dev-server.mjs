@@ -75,13 +75,10 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   if (String(input).startsWith('https://api.resend.com/emails')) {
     const payload = JSON.parse(init.body);
-    const accessLink = payload.text.match(/https?:\/\/\S+#token=[A-Za-z0-9_-]+/)?.[0];
-    const anyLink = payload.text.match(/https?:\/\/[^\s]+/)?.[0];
-    if (accessLink) {
-      console.log(`\n[dev] Email simulado para ${payload.to[0]}:\n${accessLink}\n`);
-    } else {
-      console.log(`\n[dev] Email simulado para ${payload.to[0]} | asunto: ${payload.subject}\n${anyLink ?? '(sin enlace)'}\n${payload.text.slice(0, 200)}\n`);
-    }
+    // The terminal is the only window into a simulated email, so print the
+    // whole body: the subject and the optional invitation message live there,
+    // not in the access-link line.
+    console.log(`\n[dev] Email simulado para ${payload.to[0]} | asunto: ${payload.subject}\n\n${payload.text}\n`);
     return new Response(JSON.stringify({ id: 'dev_email' }), {
       status: 200,
       headers: { 'content-type': 'application/json' }
