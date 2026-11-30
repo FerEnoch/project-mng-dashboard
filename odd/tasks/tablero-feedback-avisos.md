@@ -26,6 +26,7 @@ Forecast: roughly 850–1,200 authored changed lines across independent commits;
 - T4 · S4 · inline: shared renderer and CSS · done · commit 59a4a6d
 - T5 · S8, S11 · analysis only, no implementation · done · see L3; L4 resolved both
 - T6 · S8 · inline (workers token-less): visible-tab notice polling · done · commit d128427
+- T7 · user report L6 · inline: openNotice reloads the board; the poll reloads tasks on new notices · done · commit d3766a1
 
 ## Log
 ### L1
@@ -65,3 +66,9 @@ User decision on the two proposals: «S8: Hagamos la notificación al usuario en
 
 ### L5
 T6 verified: `node --test tests/*.test.mjs` → 98 pass / 0 fail (RED first: 2 failing S8 tests). Browser e2e on the local harness proved the full path with a real second actor: Valentina's tab open in one session; in a second browser session she invited `nuevo.coordinador@ejemplo.com` as coordinator, the invitee redeemed their link and reassigned TSK-006 to her; the simulated assignment email appeared, and on focus Valentina's tab showed the badge (「1」) plus the toast "Te asignaron la tarea Preparar la encuesta de seguimiento" without any reload. Two earlier e2e attempts correctly produced no notice (self-assignment and a no-op reassignment polluted by the first attempt) — server rules held. Slice now 6 commits, ~646 authored changed lines past main; delivery decision still open (no push/PR).
+
+### L6
+User report, verbatim: «Vamos bien pero hay un detalle todavía. Al asignarse una nueva tarea a un integrante, ese integrante recibe la notificación correctamente y a tiempo. Al antrar en "avisos" y tocar "ver en mis tareas", debería ver en "mis tareas" la nueva tarea, pero esta no aparece hasta refrescar la página.» — T7: the notice-only poll leaves the task list stale, and openNotice switches to Mis tareas selecting a task the model never loaded. Fix both: openNotice reloads the board behind the notice, and the poll reloads tasks whenever new unseen notices appear.
+
+### L7
+T7 verified: RED first (3 failing: the new openNotice test, the re-pinned request order, the poll wiring assert) → GREEN `node --test tests/*.test.mjs` 100/100. Browser e2e with two sessions and an anti-reload marker: the new coordinator (invited in-session, message included) reassigned TSK-006 to Valentina; on focus her open tab reloaded tasks with the notice — TSK-006 appeared in Mis tareas before opening the notice — and Avisos → Abrir tarea landed on the task detail («Preparar la encuesta de seguimiento»), badge back to 0, marker alive: zero page reloads. Screenshot: `.playwright-cli/page-2026-11-30T16-1*.png`.
