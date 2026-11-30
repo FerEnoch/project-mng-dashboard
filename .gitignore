@@ -7,3 +7,17 @@ node_modules/
 .DS_Store
 
 .env
+
+# Local tool state: each directory keeps its own ignore file, but the repo
+# states the intent here too so a fresh clone behaves the same.
+.atl/
+.codegraph/
+
+# Playwright CLI automation artifacts: page snapshots, console logs and
+# screenshots written by every browser check.
+.playwright-cli/
+
+# Source screen recordings and render output stay local; the shipped clip
+# lives in public/tablero-demo-corto.webm.
+recordings/
+video/out/
