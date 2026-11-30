@@ -272,6 +272,15 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
         confirmed = false;
       }
       if (!confirmed) return;
+      // The notice can outrun the task list: the visible-tab poll refreshes
+      // notices only, so reload the board before switching — the task must
+      // already be in Mis tareas when the view lands there, without a page
+      // reload.
+      try {
+        await load();
+      } catch {
+        // A failed reload keeps the switch; the next poll brings the task.
+      }
       state.notices = state.notices.filter((notice) => notice.id !== noticeId);
       state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
       state.view = 'my';

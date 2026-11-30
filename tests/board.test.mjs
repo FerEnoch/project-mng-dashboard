@@ -544,7 +544,8 @@ test('opening a live notice deletes it server-side and empties the inbox', async
   const board = await liveBoard();
   assert.equal(board.snapshot().notices.length, 1);
   await board.openNotice('AVS-1');
-  assert.deepEqual(server.requests.at(-1), ['DELETE', '/api/avisos/AVS-1']);
+  assert.deepEqual(server.requests.at(-3), ['DELETE', '/api/avisos/AVS-1']);
+  assert.deepEqual(server.requests.slice(-2), [['GET', taskPath], ['GET', '/api/avisos']], 'opening a notice reloads the board behind it');
   const state = board.snapshot();
   assert.equal(state.view, 'my');
   assert.equal(state.selectedTaskId, 'TSK-001');
@@ -682,4 +683,29 @@ test('S8: the live page polls avisos while visible and announces new ones by tit
   assert.ok(source.includes('const NOTICE_POLL_MS = 30_000'), 'S8: the agreed 30-second cadence');
   assert.ok((source.match(/void pollLiveNotices\(\)/g) ?? []).length >= 2, 'S8: focus and visibilitychange both trigger the poll');
   assert.ok(source.includes("document.visibilityState === 'visible'"), 'S8: hidden tabs stay quiet');
+  assert.ok(poll.includes('current.refresh()'), 'UX: a new notice also reloads the tasks behind it');
+});
+
+test('opening a notice lands on its task in Mis tareas even when the notice outran the task list', async t => {
+  const server = liveApi(t);
+  const board = await liveBoard();
+  // The assignment lands server-side after the board loaded: the notice-only
+  // poll can see it before any task reload.
+  server.tasks.push({ id: 'TSK-010', titulo: 'Tarea recién asignada', estado: 'pendiente', prioridad: 'media', responsable: { id: liveMember.id, nombre: liveMember.name } });
+  server.notices.push({ id: 'AVS-9', taskId: 'TSK-010', titulo: 'Te asignaron la tarea «Tarea recién asignada»', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id });
+  await board.refreshNotices();
+  assert.ok(board.snapshot().notices.some(notice => notice.id === 'AVS-9'));
+  assert.ok(!board.visibleTasks().some(task => task.id === 'TSK-010'), 'the task is not loaded yet');
+  await board.openNotice('AVS-9');
+  const state = board.snapshot();
+  assert.equal(state.view, 'my');
+  assert.equal(state.selectedTaskId, 'TSK-010');
+  assert.equal(board.selectedTask()?.id, 'TSK-010');
+  assert.ok(board.visibleTasks().some(task => task.id === 'TSK-010'), 'UX: the task is in Mis tareas without a page reload');
+  assert.equal(state.notices.length, 0, 'the notice is gone');
+  assert.deepEqual(server.requests.slice(-3), [
+    ['DELETE', '/api/avisos/AVS-9'],
+    ['GET', taskPath],
+    ['GET', '/api/avisos']
+  ], 'opening a notice deletes it and reloads the board behind it');
 });

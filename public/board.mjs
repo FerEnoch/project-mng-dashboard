@@ -963,6 +963,17 @@ async function pollLiveNotices() {
   const afterIds = notices.map(notice => notice.id);
   if (afterIds.length === before.length && afterIds.every(id => before.includes(id))) return;
   const newUnseen = notices.filter(notice => !notice.leido && !before.includes(notice.id));
+  // A new notice means the data changed behind the task list too: reload it
+  // so the fresh assignment is already in Mis tareas, without waiting for a
+  // page refresh.
+  if (newUnseen.length) {
+    try {
+      await current.refresh();
+    } catch {
+      // The notice still shows; the tasks catch up on the next cycle.
+    }
+    if (board !== current || sessionGuard?.changed) return;
+  }
   render();
   if (newUnseen.length) {
     const feedback = $('feedback');
