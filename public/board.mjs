@@ -940,10 +940,46 @@ mobile.addEventListener('change', () => {
 });
 applySessionChrome();
 render();
+// S8: a light poll keeps the Avisos badge and the assignment banner fresh
+// while the tab is visible; "online" here just means the page is open. No
+// sockets and no Web Push: the email stays the async channel.
+const NOTICE_POLL_MS = 30_000;
+let noticePollBusy = false;
+async function pollLiveNotices() {
+  if (demo || noticePollBusy || sessionGuard?.changed) return;
+  if (switchingTeam || taskDraft?.saving || rosterBusy) return;
+  const current = board;
+  const before = (current.snapshot().notices ?? []).map(notice => notice.id);
+  noticePollBusy = true;
+  try {
+    await current.refreshNotices();
+  } catch {
+    // A failed poll is silent; the next cycle retries.
+  } finally {
+    noticePollBusy = false;
+  }
+  if (board !== current || sessionGuard?.changed) return;
+  const notices = current.snapshot().notices ?? [];
+  const afterIds = notices.map(notice => notice.id);
+  if (afterIds.length === before.length && afterIds.every(id => before.includes(id))) return;
+  const newUnseen = notices.filter(notice => !notice.leido && !before.includes(notice.id));
+  render();
+  if (newUnseen.length) {
+    const feedback = $('feedback');
+    feedback.dataset.state = 'saved';
+    feedback.textContent = newUnseen[0].titulo;
+  }
+}
 if (sessionGuard) {
   const revalidateWhenVisible = () => {
-    if (document.visibilityState === 'visible') void sessionGuard.revalidate();
+    if (document.visibilityState === 'visible') {
+      void sessionGuard.revalidate();
+      void pollLiveNotices();
+    }
   };
   window.addEventListener('focus', revalidateWhenVisible);
   document.addEventListener('visibilitychange', revalidateWhenVisible);
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void pollLiveNotices();
+  }, NOTICE_POLL_MS);
 }

@@ -187,6 +187,8 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
     // S1: roster removals and profile changes mutate team data server-side;
     // the page reloads tasks and notices through this instead of a full reload.
     refresh: () => load(),
+    // S8: the visible-tab notice poll refreshes avisos without touching tasks.
+    refreshNotices: () => loadNotices(),
     async loadMembers() {
       const response = await fetch(`${teamPath}/integrantes`, { credentials: 'same-origin' });
       const payload = await response.json().catch(() => ({}));

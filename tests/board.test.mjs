@@ -654,3 +654,32 @@ test('S4: detail cards, the user menu and dialogs animate, with animated layout 
   assert.ok(source.includes("classList.add('closing')"), 'S4: the page choreographs the detail close');
   assert.ok(css.includes('prefers-reduced-motion'), 'S4: reduced motion keeps disabling all of it');
 });
+
+test('S8: the API board reloads pending notices without refetching tasks', async t => {
+  const server = liveApi(t);
+  const board = await liveBoard();
+  assert.equal(board.snapshot().notices.length, 0);
+  server.notices = [{ id: 'AVS-2', taskId: 'TSK-001', titulo: 'Te asignaron la tarea «Tarea propia»', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
+  assert.equal(typeof board.refreshNotices, 'function', 'S8: the model exposes a notice refresh');
+  await board.refreshNotices();
+  const state = board.snapshot();
+  assert.equal(state.notices.length, 1);
+  assert.equal(state.notice.id, 'AVS-2');
+  assert.equal(state.notice.titulo, 'Te asignaron la tarea «Tarea propia»', 'S13: the notice copy stays title-first');
+  assert.deepEqual(server.requests.at(-1), ['GET', '/api/avisos']);
+  assert.equal(server.requests.filter(([method, path]) => method === 'GET' && path === taskPath).length, 1, 'a notice refresh never refetches tasks');
+});
+
+test('S8: the live page polls avisos while visible and announces new ones by title', async () => {
+  const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
+  const poll = source.match(/async function pollLiveNotices\(\)[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.ok(poll, 'S8: the page owns a notice poll');
+  assert.ok(poll.includes('refreshNotices()'), 'S8: the poll uses the notice refresh');
+  assert.ok(/demo \|\| noticePollBusy|noticePollBusy \|\| demo/.test(poll), 'S8: demo mode never polls');
+  assert.ok(poll.includes('switchingTeam || taskDraft?.saving || rosterBusy'), 'S8: a poll skips mid-mutation states');
+  assert.ok(poll.includes('newUnseen[0].titulo'), 'S13: a new assignment announces its own title');
+  assert.match(source, /setInterval\([\s\S]*?NOTICE_POLL_MS/, 'S8: a light interval keeps polling while the tab is open');
+  assert.ok(source.includes('const NOTICE_POLL_MS = 30_000'), 'S8: the agreed 30-second cadence');
+  assert.ok((source.match(/void pollLiveNotices\(\)/g) ?? []).length >= 2, 'S8: focus and visibilitychange both trigger the poll');
+  assert.ok(source.includes("document.visibilityState === 'visible'"), 'S8: hidden tabs stay quiet');
+});
