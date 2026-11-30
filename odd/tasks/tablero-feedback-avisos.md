@@ -24,7 +24,8 @@ Forecast: roughly 850–1,200 authored changed lines across independent commits;
 - T2 · S1, S9 · delegated (finished inline after token exhaustion): live-board mutation sync and roster form · done · commit 66e682d
 - T3 · S2, S3, S5–S7, S12–S14 (UI) · inline: shared board DOM and CSS · done · commit 2ffb700
 - T4 · S4 · inline: shared renderer and CSS · done · commit 59a4a6d
-- T5 · S8, S11 · analysis only, no implementation · done · see L3 (proposals pending user decision)
+- T5 · S8, S11 · analysis only, no implementation · done · see L3; L4 resolved both
+- T6 · S8 · inline (workers token-less): visible-tab notice polling · done · commit d128427
 
 ## Log
 ### L1
@@ -58,3 +59,9 @@ S8 proposal (no implementation — user decision pending): there is no presence 
 S11 proposal (no implementation — user decision pending): task emails currently link the landing and rely on the cookie session. A 1-click deep link is feasible by reusing the existing single-use 15-minute challenge: link `/tablero#token=<nuevo>&equipo=<equipo de la tarea>`, auto-redeem on load, land on the task; if the same member is already signed in, skip the redeem and just deep-link; if another member is signed in, ask before switching. Keep the token in the fragment (scanner-prefetch risk stays as low as access links). Tradeoff: it replaces the deliberate "Confirmar acceso" consent step documented in the README for task emails (access links keep their confirmation), so it is a product decision, not a technical blocker. Deletion emails stay link-less (the task no longer exists).
 
 Post-close assess over `fix/tablero-feedback-avisos` (base 33da19a): native tier medium (`executable_change` in `functions/_shared/avisos.mjs`), `reviewDue: false`, reason `under_budget`; writer self-verification stands, no independent verifier (no Task Size high-risk item). The pending slice boundary stays for a future publish decision.
+
+### L4
+User decision on the two proposals: «S8: Hagamos la notificación al usuario en lína por polling con el alcance que proponés (no instantaneo real ni web push). S11: olvidate. Lo dejamos como está. Por algo pedimos "confirmar acceso" El worker está sin tokens. Implementá todo inline» — S8 approved (focus/visibility + 30s visible-interval polling surfaced through the S12 badge and the assignment banner; no sockets, no Web Push), S11 dropped by design (the deliberate Confirmar acceso step stays). T6 opened for S8, implemented inline (workers token-less).
+
+### L5
+T6 verified: `node --test tests/*.test.mjs` → 98 pass / 0 fail (RED first: 2 failing S8 tests). Browser e2e on the local harness proved the full path with a real second actor: Valentina's tab open in one session; in a second browser session she invited `nuevo.coordinador@ejemplo.com` as coordinator, the invitee redeemed their link and reassigned TSK-006 to her; the simulated assignment email appeared, and on focus Valentina's tab showed the badge (「1」) plus the toast "Te asignaron la tarea Preparar la encuesta de seguimiento" without any reload. Two earlier e2e attempts correctly produced no notice (self-assignment and a no-op reassignment polluted by the first attempt) — server rules held. Slice now 6 commits, ~646 authored changed lines past main; delivery decision still open (no push/PR).
