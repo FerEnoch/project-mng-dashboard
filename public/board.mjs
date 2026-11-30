@@ -46,6 +46,9 @@ let taskDraft = null;
 let switchingTeam = false;
 let rosterBusy = false;
 let inviteBusy = false;
+// S4: the detail panel's exit animation and the mobile expand tracking.
+let detailCloseTimer = 0;
+let lastRenderedSelection = null;
 
 // S4: the value of the "Invitar un nuevo integrante" option in the
 // responsable selector. It never reaches the API as an assignee id.
@@ -462,7 +465,7 @@ function renderTable(tasks, selectedId, teamView) {
     </tr>`).join('')}</tbody></table></div>`;
 }
 
-function renderCards(tasks, selectedId, teamView) {
+function renderCards(tasks, selectedId, teamView, freshId = null) {
   return tasks.map(task => {
     const expanded = task.id === selectedId;
     const action = expanded ? 'Cerrar detalle' : teamView ? 'Ver detalle' : 'Ver y actualizar';
@@ -480,7 +483,7 @@ function renderCards(tasks, selectedId, teamView) {
         </div>
         <button class="view-task" ${toggle}><span>${action}</span>${icon}</button>`;
     return `<article class="task-card${teamView ? ' team-task-card' : ''}" data-task-id="${task.id}" data-task="${task.id}">${summary}
-      <div class="expanded" id="detail-${task.id}" role="region" aria-labelledby="heading-${task.id}"${expanded ? '' : ' hidden'}>${expanded ? detailContent(task, { inline: true, teamView }) : ''}</div>
+      <div class="expanded${expanded && task.id === freshId ? ' expanding' : ''}" id="detail-${task.id}" role="region" aria-labelledby="heading-${task.id}"${expanded ? '' : ' hidden'}>${expanded ? detailContent(task, { inline: true, teamView }) : ''}</div>
     </article>`;
   }).join('');
 }
@@ -571,17 +574,37 @@ function render() {
   $('list-title').textContent = state.view === 'my' ? 'Asignadas a vos' : 'Tareas del equipo';
   const tasks = board.visibleTasks();
   $('count').textContent = `${tasks.length} tareas · ${state.view === 'my' ? 'asignadas a vos' : 'equipo actual'}`;
+  // S4: only a fresh mobile expansion animates; content updates inside an
+  // open detail never replay the entrance.
+  const freshExpandId = mobile.matches && state.selectedTaskId !== lastRenderedSelection ? state.selectedTaskId : null;
+  lastRenderedSelection = state.selectedTaskId;
   $('tasks').innerHTML = tasks.length
-    ? (mobile.matches ? renderCards(tasks, state.selectedTaskId, teamView) : renderTable(tasks, state.selectedTaskId, teamView))
+    ? (mobile.matches ? renderCards(tasks, state.selectedTaskId, teamView, freshExpandId) : renderTable(tasks, state.selectedTaskId, teamView))
     : `<p class="empty">${teamView ? 'No hay tareas para mostrar en el tablero del equipo todavía.' : 'No hay tareas para mostrar en esta vista. Consultá el tablero del equipo.'}</p>`;
   const selected = board.selectedTask();
   const detail = $('detail');
-  detail.hidden = mobile.matches || !selected;
-  // S13: the detail header names the task, never its raw id; a small
-  // caption replaces the id eyebrow.
-  detail.innerHTML = detail.hidden ? '' : `<div class="detail-top"><span class="small">Detalle de la tarea</span>
-    <div class="detail-actions"><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
-  </div><h2 id="detail-title" class="keyboard-focus-ring" tabindex="-1">${escape(selected.title)}</h2>${detailContent(selected, { teamView })}`;
+  // S4: the desktop detail fades out before hiding, so the table widening
+  // reads as one motion; a new selection cancels the pending close.
+  if (mobile.matches || !selected) {
+    if (!detail.hidden && !detail.classList.contains('closing')) {
+      detail.classList.add('closing');
+      clearTimeout(detailCloseTimer);
+      detailCloseTimer = setTimeout(() => {
+        detail.classList.remove('closing');
+        detail.hidden = true;
+        detail.innerHTML = '';
+      }, 190);
+    }
+  } else {
+    clearTimeout(detailCloseTimer);
+    detail.classList.remove('closing');
+    detail.hidden = false;
+    // S13: the detail header names the task, never its raw id; a small
+    // caption replaces the id eyebrow.
+    detail.innerHTML = `<div class="detail-top"><span class="small">Detalle de la tarea</span>
+      <div class="detail-actions"><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
+    </div><h2 id="detail-title" class="keyboard-focus-ring" tabindex="-1">${escape(selected.title)}</h2>${detailContent(selected, { teamView })}`;
+  }
 }
 
 function createFeedback(message, error = false) {

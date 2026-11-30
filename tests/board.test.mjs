@@ -640,3 +640,17 @@ test('feedback: row actions, empty copy, inbox badge, wider user card and title-
   const members = css.match(/\.menu-team-members \{[^}]*\}/)?.[0] ?? '';
   assert.match(members, /border: 1px solid/, 'S6: the members control shows a border');
 });
+
+test('S4: detail cards, the user menu and dialogs animate, with animated layout shifts', async () => {
+  const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('@keyframes detail-in'), 'S4: the desktop detail animates in');
+  assert.ok(css.includes('@keyframes detail-out'), 'S4: the desktop detail animates out');
+  assert.ok(css.includes('@keyframes expand-in'), 'S4: the mobile detail animates in');
+  assert.ok(css.includes('@keyframes panel-in'), 'S4: the user card animates in');
+  assert.ok(css.includes('@keyframes dialog-in'), 'S4: dialogs animate in');
+  assert.ok(/\.layout \{[^}]*transition: grid-template-columns/.test(css), 'S4: the widening table shift is animated');
+  assert.ok(css.includes('.detail.closing'), 'S4: the desktop close plays an exit animation');
+  assert.ok(source.includes("classList.add('closing')"), 'S4: the page choreographs the detail close');
+  assert.ok(css.includes('prefers-reduced-motion'), 'S4: reduced motion keeps disabling all of it');
+});
