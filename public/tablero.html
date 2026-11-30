@@ -108,6 +108,7 @@
         <fieldset class="create-task-fields" id="invite-fields" aria-label="Datos de la invitación">
           <div><label for="invite-email">Email</label><input id="invite-email" type="email" name="email" autocomplete="off" required></div>
           <div><label for="invite-role">Rol</label><select id="invite-role" name="rol"><option value="integrante">Integrante</option><option value="coordinador">Coordinación</option></select></div>
+          <div class="full-field"><label for="invite-message">Mensaje para el email de invitación (opcional)</label><textarea id="invite-message" name="mensaje" rows="3" maxlength="1000" placeholder="Se agrega al email de invitación; si lo dejás vacío, va el texto estándar."></textarea></div>
         </fieldset>
         <div class="create-task-actions"><button class="primary" type="submit">Enviar invitación</button></div>
       </form>

@@ -135,6 +135,7 @@ test('live team choice persists per member, honours live URL choices and falls b
 const liveTeam = { id: 'eq-operaciones', nombre: 'Operaciones', rol: 'coordinador' };
 const liveMember = { id: 'usr-valentina', name: 'Valentina Ruiz' };
 const taskPath = `/api/equipos/${liveTeam.id}/tareas`;
+const integrantesPath = `/api/equipos/${liveTeam.id}/integrantes`;
 const creation = { titulo: 'Nueva tarea', responsable: liveMember.id };
 const writeActions = {
   create: { run: board => board.createTask(creation), request: ['POST', taskPath, creation], denied: 'Sólo la coordinación puede crear tareas.' },
@@ -169,6 +170,27 @@ function liveApi(t) {
       server.writes.push([method, path]);
       if (server.denyWrite) return Response.json({ ok: false, error: server.denyWrite() }, { status: 403 });
       server.tasks = server.tasks.filter((task) => task.id !== id);
+      return Response.json({ ok: true });
+    }
+    // PATCH /api/perfil: the stored display name changes, and the tasks the
+    // board re-reads afterwards carry the new assignee name.
+    if (method === 'PATCH' && path === '/api/perfil') {
+      const fields = JSON.parse(body);
+      server.writes.push([method, path, fields]);
+      server.memberName = fields.nombreVisible.trim();
+      server.tasks = server.tasks.map(task => task.responsable?.id === server.memberId
+        ? { ...task, responsable: { ...task.responsable, nombre: server.memberName } }
+        : task);
+      return Response.json({ ok: true, nombre: server.memberName });
+    }
+    // Roster writes mirror the real rules: invites register as pending, and
+    // a removal releases that member's assignments (0004 clear_revoked_membership).
+    if (path === integrantesPath) {
+      const fields = JSON.parse(body);
+      server.writes.push([method, path, fields]);
+      if (method === 'POST') return Response.json({ ok: true, mensaje: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' }, { status: 202 });
+      if (method === 'PATCH') return Response.json({ ok: true });
+      server.tasks = server.tasks.map(task => task.responsable?.id === fields.id ? { ...task, responsable: null } : task);
       return Response.json({ ok: true });
     }
     const fields = JSON.parse(body);
@@ -386,6 +408,57 @@ test('live deleteTask refuses integrantes and missing tasks without a request', 
   assert.deepEqual(server.requests, [['GET', taskPath], ['GET', '/api/avisos'], ['GET', taskPath], ['GET', '/api/avisos']]);
 });
 
+test('S1: removing an integrante releases their tasks; a board refresh shows Sin asignar', async t => {
+  const server = liveApi(t);
+  server.tasks.push({ id: 'TSK-009', titulo: 'Tarea de Paula', estado: 'pendiente', prioridad: 'media', responsable: { id: 'usr-paula', nombre: 'Paula Suárez' } });
+  const board = await liveBoard();
+  assert.equal(board.selectedTask()?.id, 'TSK-009');
+  assert.equal(board.visibleTasks().find(task => task.id === 'TSK-009').owner, 'Paula Suárez');
+  assert.equal((await board.removeMember('usr-paula')).ok, true);
+  // The loaded snapshot still shows the removed member until the page refreshes it.
+  assert.equal(board.visibleTasks().find(task => task.id === 'TSK-009').owner, 'Paula Suárez');
+  server.notices = [{ id: 'AVS-1', taskId: 'TSK-001', titulo: 'Te asignaron la tarea TSK-001', cuerpo: 'Tarea propia', leido: false, creado: '2026-10-14T09:00:00.000Z', equipo: liveTeam.id }];
+  await board.refresh();
+  const released = board.visibleTasks().find(task => task.id === 'TSK-009');
+  assert.equal(released.owner, 'Sin asignar');
+  assert.equal(released.ownerId, null);
+  assert.equal(released.initials, '');
+  assert.equal(board.selectedTask()?.id, 'TSK-009', 'a still-visible selection survives the reload');
+  assert.equal(board.snapshot().notices.length, 1, 'notices reload with the tasks');
+  assert.deepEqual(server.requests.slice(2), [
+    ['DELETE', integrantesPath],
+    ['GET', taskPath],
+    ['GET', '/api/avisos']
+  ]);
+});
+
+test('S1: a perfil name change reloads task owners through the board refresh', async t => {
+  const server = liveApi(t);
+  const board = await liveBoard();
+  assert.equal(board.visibleTasks()[0].owner, 'Valentina Ruiz');
+  assert.deepEqual(await board.updateProfile('Valen Nueva'), { ok: true, nombre: 'Valen Nueva' });
+  assert.equal(board.snapshot().me.name, 'Valen Nueva');
+  await board.refresh();
+  assert.equal(board.visibleTasks()[0].owner, 'Valen Nueva');
+  assert.deepEqual(server.writes, [['PATCH', '/api/perfil', { nombreVisible: 'Valen Nueva' }]]);
+  assert.deepEqual(server.requests.slice(2), [
+    ['GET', '/api/equipos'], ['PATCH', '/api/perfil'],
+    ['GET', taskPath], ['GET', '/api/avisos']
+  ]);
+});
+
+test('S9: the roster invite forwards the optional mensaje to the equipos API', async t => {
+  const server = liveApi(t);
+  const board = await liveBoard();
+  const fields = { email: 'nueva@ejemplo.com', rol: 'integrante', mensaje: '¡Sumate al equipo del tablero!' };
+  assert.deepEqual(await board.inviteMember(fields), { ok: true, message: 'Invitación registrada. La persona tendrá acceso cuando confirme su enlace.' });
+  assert.deepEqual(server.writes, [['POST', integrantesPath, fields]]);
+  // An invite without mensaje keeps working exactly as before.
+  const plain = { email: 'sin-mensaje@ejemplo.com', rol: 'coordinador' };
+  assert.equal((await board.inviteMember(plain)).ok, true);
+  assert.deepEqual(server.writes.at(-1), ['POST', integrantesPath, plain]);
+});
+
 test('the coordinator delete control appears for coordination on any task and confirms before deleting', async () => {
   const boardSource = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
   const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
@@ -502,4 +575,32 @@ test('the board copy and chrome follow the approved coordinación changes', asyn
   for (const state of ['todo', 'progress', 'review', 'done', 'cancelled']) {
     assert.ok(css.includes(`.status.${state} {`), `S5: color class for ${state}`);
   }
-});;
+});
+
+test('S1/S9 wiring: the page reloads the live board after roster and perfil changes, and forwards the roster mensaje', async () => {
+  const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../public/tablero.html', import.meta.url), 'utf8');
+  const saveRoster = source.match(/async function saveRoster\([\s\S]*?\n\}\n/)?.[0] ?? '';
+  assert.ok(saveRoster, 'saveRoster exists');
+  assert.ok(/reloadBoard/.test(saveRoster), 'S1: saveRoster can reload the live board');
+  assert.ok(/await board\.refresh\(\)/.test(saveRoster), 'S1: a successful removal reloads the live model');
+  assert.ok(/render\(\)/.test(saveRoster), 'S1: the dashboard re-renders from the reloaded model');
+  const removal = source.match(/rosterList\.addEventListener\('click'[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.ok(removal.includes('board.removeMember(id)'), 'PRESERVE: removals still go through removeMember');
+  assert.ok(removal.includes('reloadBoard: true'), 'S1: the removal path asks for the board reload');
+  const roleChange = source.match(/rosterList\.addEventListener\('submit'[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.ok(roleChange.includes('changeMemberRole'), 'PRESERVE: role changes keep their request');
+  assert.ok(!roleChange.includes('reloadBoard'), 'a role change never needs a board reload');
+  const settings = source.match(/settingsForm\?\.addEventListener\('submit'[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.ok(settings.includes('board.updateProfile(nombreVisible)'), 'PRESERVE: the settings flow keeps saving through updateProfile');
+  assert.ok(/board\.refresh\(\)/.test(settings), 'S1: the settings flow reloads the board after a name change');
+  assert.ok(settings.includes('applySessionChrome()'), 'PRESERVE: the session chrome still updates');
+  const inviteForm = html.match(/<form id="invite-form"[\s\S]*?<\/form>/)?.[0] ?? '';
+  assert.ok(inviteForm, 'the roster invite form exists');
+  assert.match(inviteForm, /<textarea[^>]*id="invite-message"[^>]*name="mensaje"[^>]*maxlength="1000"/, 'S9: the roster form collects the optional mensaje, capped like the server');
+  const rosterInvite = source.match(/inviteForm\.addEventListener\('submit'[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.ok(rosterInvite.includes('mensaje: fields.mensaje'), 'S9: the roster form forwards the mensaje to the equipos API');
+  const taskInvite = source.match(/taskInviteForm\.addEventListener\('submit'[\s\S]*?\n\}\);/)?.[0] ?? '';
+  assert.ok(taskInvite.includes('nombre: fields.nombre'), 'PRESERVE: the nueva-tarea modal keeps its own fields');
+  assert.ok(taskInvite.includes('mensaje: fields.mensaje'), 'PRESERVE: the nueva-tarea modal still sends its mensaje');
+});

@@ -201,12 +201,22 @@ settingsForm?.addEventListener('submit', async (event) => {
     return;
   }
   session.nombre = result.nombre;
+  // S1: the name is saved; reload tasks and notices so every row shows the
+  // new name without waiting for a page reload.
+  let reloaded = true;
+  try {
+    await board.refresh();
+  } catch {
+    reloaded = false;
+  }
   settingsDialog.close();
   applySessionChrome();
   render();
   const feedback = $('feedback');
   feedback.dataset.state = 'saved';
-  feedback.textContent = `Tu nombre visible ahora es ${result.nombre}.`;
+  feedback.textContent = reloaded
+    ? `Tu nombre visible ahora es ${result.nombre}.`
+    : `Tu nombre visible ahora es ${result.nombre}. Recargá la página para ver el tablero actualizado.`;
   $('open-settings')?.focus();
 });
 
@@ -308,7 +318,7 @@ rosterDialog.addEventListener('cancel', event => {
   if (rosterBusy) event.preventDefault();
 });
 
-async function saveRoster(action, { success, self = false, refresh = false, focusAfter } = {}) {
+async function saveRoster(action, { success, self = false, refresh = false, reloadBoard = false, focusAfter } = {}) {
   if (rosterBusy || !board.canCreateTasks) return;
   rosterBusy = true;
   const controls = [...rosterDialog.querySelectorAll('fieldset, button, select')];
@@ -330,6 +340,16 @@ async function saveRoster(action, { success, self = false, refresh = false, focu
       try { await showRoster(); }
       catch { rosterFeedback(`${success} Cerrá y volvé a abrir la lista para actualizarla.`, true); }
     }
+    // S1: a removal releases their tasks server-side; reload the live model
+    // so the grid behind this dialog shows them as Sin asignar.
+    if (reloadBoard) {
+      try {
+        await board.refresh();
+        render();
+      } catch {
+        rosterFeedback(`${success} No pudimos actualizar el tablero. Recargá la página para ver los cambios.`, true);
+      }
+    }
   } catch {
     rosterFeedback('No pudimos guardar el cambio. Probá de nuevo.', true);
   } finally {
@@ -342,8 +362,10 @@ async function saveRoster(action, { success, self = false, refresh = false, focu
 inviteForm.addEventListener('submit', event => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(inviteForm));
+  // S9: the optional mensaje rides along exactly like in the nueva-tarea
+  // modal; the server trims it and adds it to the invitation email.
   void saveRoster(async () => {
-    const result = await board.inviteMember(fields);
+    const result = await board.inviteMember({ email: fields.email, rol: fields.rol, mensaje: fields.mensaje });
     if (result.ok) inviteForm.reset();
     return result;
   }, { focusAfter: () => $('invite-email') });
@@ -365,7 +387,7 @@ rosterList.addEventListener('click', event => {
   if (!button || rosterBusy) return;
   const { member: id, name } = button.closest('[data-member]').dataset;
   if (!window.confirm(`¿Quitar a ${name} de este equipo? Sus tareas quedarán sin responsable.`)) return;
-  void saveRoster(() => board.removeMember(id), { success: 'Integrante eliminado.', self: id === session.id, refresh: true });
+  void saveRoster(() => board.removeMember(id), { success: 'Integrante eliminado.', self: id === session.id, refresh: true, reloadBoard: true });
 });
 const badge = task => `<span class="status ${STATUS_CLASS[task.status] ?? ''}">${escape(task.status)}</span>`;
 const priorityBadge = task => `<span class="priority-badge" data-priority="${escape(task.priority)}">${escape(task.priority)}</span>`;
