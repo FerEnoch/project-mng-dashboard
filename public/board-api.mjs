@@ -91,7 +91,7 @@ export function rememberSessionTeam(session, teamId, storage) {
 }
 
 export function teamBoardUrl(teamId) {
-  return `./tablero?${new URLSearchParams({ vista: 'mis-tareas', equipo: teamId })}`;
+  return `./tablero?${new URLSearchParams({ vista: 'tablero', equipo: teamId })}`;
 }
 
 export async function createApiBoard(width, { equipo, member, sessionGuard = createSessionGuard(member.id) }) {
@@ -110,11 +110,14 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
   const teamTasks = () => state.tasks.filter((task) => task.teamId === state.team.id);
   const visible = () => teamTasks().filter((task) => state.view === 'team' || (state.view === 'my' && task.ownerId === state.me.id));
 
-  async function load() {
+  async function load({ initial = false } = {}) {
     const response = await fetch(`/api/equipos/${encodeURIComponent(state.team.id)}/tareas`, { credentials: 'same-origin' });
     if (!response.ok) throw new Error('No se pudo cargar el tablero.');
     const payload = await response.json().catch(() => ({}));
     state.tasks = (payload.tareas ?? []).map((row) => toTask(row, state.team.id));
+    if (initial && state.view === 'my' && !state.tasks.some(task => task.ownerId === state.me.id)) {
+      state.view = 'team';
+    }
     if (!visible().some((task) => task.id === state.selectedTaskId)) {
       state.selectedTaskId = desktop
         ? (visible().find((task) => task.ownerId !== state.me.id) ?? visible()[0])?.id ?? null
@@ -179,7 +182,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
     return response.ok ? { ok: true, payload } : { ok: false, message: payload.error ?? fallback };
   }
 
-  await load();
+  await load({ initial: true });
 
   return {
     isLive: true,

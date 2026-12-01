@@ -68,7 +68,7 @@ function offerToken(token) {
   pendingToken = token;
   entryPanel.hidden = sessionPanel.hidden = true;
   tokenPanel.hidden = false;
-  $('token-hint').textContent = 'Encontramos un enlace de acceso. Confirmá para entrar.';
+  $('token-hint').textContent = 'Encontramos un enlace de acceso. Confirmá para entrar. Si empezaste sin invitación, después creás tu equipo.';
   $('confirm-button').focus();
 }
 

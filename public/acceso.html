@@ -49,21 +49,26 @@
 
     <section class="access-card" aria-label="Acceso y equipos">
       <div id="entry-panel">
-        <h2>Pedir un enlace de acceso</h2>
-        <p class="small">Entrá a un equipo que te invitó o empezá un proyecto propio sin invitación.</p>
+        <h2>Elegí cómo entrar</h2>
         <form id="request-form" novalidate>
           <label class="field" for="email">Tu email de trabajo</label>
           <input id="email" name="email" type="email" autocomplete="email" required placeholder="nombre@organizacion.com">
           <div class="actions">
-            <button class="primary" type="submit" id="request-submit">Enviar enlace</button>
-            <button type="submit" id="start-submit">Empezar sin invitación</button>
+            <div>
+              <button class="primary" type="submit" id="request-submit">Tengo invitación — enviar enlace</button>
+              <p class="small">Si esa dirección fue invitada o ya es miembro, te enviamos el enlace. Al confirmar, elegís tu equipo.</p>
+            </div>
+            <div>
+              <button type="submit" id="start-submit">Empezar sin invitación</button>
+              <p class="small">Si empezás de cero, te enviamos el enlace y al confirmar creás tu equipo. Quedás como coordinación.</p>
+            </div>
           </div>
         </form>
       </div>
 
       <div id="token-panel" class="notice" hidden>
         <h3 id="token-title">Confirmá tu acceso</h3>
-        <p class="small" id="token-hint">Encontramos un enlace de acceso. Confirmá para entrar.</p>
+        <p class="small" id="token-hint">Encontramos un enlace de acceso. Confirmá para entrar. Si empezaste sin invitación, después creás tu equipo.</p>
         <div class="actions">
           <button class="primary" type="button" id="confirm-button">Confirmar acceso</button>
           <button type="button" id="restart-button">Usar otro email</button>

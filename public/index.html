@@ -11,28 +11,40 @@
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .skip{position:absolute;top:8px;left:8px;padding:12px;background:#fff;color:var(--accent);transform:translateY(-180%);z-index:5;border-radius:7px}
 .skip:focus{transform:none}
-.top{min-height:72px;padding:16px 40px;display:flex;align-items:center;gap:24px;background:#fff;border-bottom:1px solid var(--line)}
+.top{background:#fff;border-bottom:1px solid var(--line)}
+.top-inner{max-width:1280px;margin:auto;padding:16px 40px;min-height:72px;display:flex;align-items:center}
 .brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750;letter-spacing:-.6px}
 .mark{background:var(--accent);color:#fff;width:31px;height:31px;border-radius:8px;display:grid;place-items:center}
-.ws{border-left:1px solid var(--line);padding-left:24px;font-size:13px;color:var(--muted);margin-right:auto}
-main{max-width:1280px;margin:auto;padding:48px 40px 64px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:40px;align-items:start}
-.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750;color:var(--muted);margin:0}
-h1{font-size:44px;line-height:1.08;letter-spacing:-1.2px;margin:10px 0 12px;font-weight:750}
+.showcase{background:#fff;border-bottom:1px solid var(--line)}
+.hero{max-width:1280px;margin:auto;padding:48px 40px 40px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:40px;align-items:center}
+.eyebrow{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:750;color:#4f309e;margin:0}
+h1{font-size:44px;line-height:1.08;letter-spacing:-1.2px;margin:10px 0 12px;font-weight:750;text-wrap:balance}
 .sub{color:var(--muted);font-size:16px;max-width:48ch;margin:0 0 20px}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:7px;border:1px solid #92929f;background:#fff;color:var(--ink);text-decoration:none;font-weight:650;font-size:14px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.primary:hover{background:#442893}
-.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}
-.steps li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:7px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;font-weight:650;font-size:14px}
+.btn:hover{background:#442893}
+.stage{min-width:0;padding:16px;border-radius:12px;border:1px solid #d1c5f1;background:var(--tint)}
+.frame{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 3px 16px rgb(32 33 42 / 10%)}
+.frame video{display:block;width:100%;height:auto;aspect-ratio:16/10;border-radius:8px;background:var(--ground)}
+.how{max-width:1280px;margin:auto;padding:24px 40px 48px}
+.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:#fff}
+.steps li{padding:20px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.steps li+li{border-left:1px solid var(--line)}
 .num{width:32px;height:32px;border-radius:50%;background:var(--tint);color:#4f309e;font-weight:750;display:grid;place-items:center;border:1px solid #d1c5f1}
 .steps strong{display:block;font-size:14px}
 .steps p{margin:4px 0 0;font-size:13px;color:var(--muted)}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px}
 @media(max-width:900px){
-.top{padding:16px 20px}.ws{display:none}
-main{padding:32px 20px 56px}.grid{grid-template-columns:minmax(0,1fr)}
+.top-inner{padding:16px 20px}
+.hero{grid-template-columns:minmax(0,1fr);gap:24px;padding:24px 20px}
+.stage{padding:8px}
+.how{padding:24px 20px 40px}
+}
+@media(max-width:700px){
+.top-inner{min-height:56px}
+.frame{padding:4px}
+.steps{grid-template-columns:minmax(0,1fr)}
+.steps li{padding:16px}
+.steps li+li{border-left:0;border-top:1px solid var(--line)}
 h1{font-size:34px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -40,32 +52,38 @@ h1{font-size:34px}
 </head>
 <body>
 <a class="skip" href="#contenido">Ir al contenido</a>
-<header class="top"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div><p class="ws"><strong>Tablero de tareas</strong> / Equipos y acceso</p></header>
+<header class="top"><div class="top-inner"><div class="brand"><span class="mark" aria-hidden="true">n</span>norte</div></div></header>
 <main id="contenido">
-<div class="grid">
+<div class="showcase">
+<div class="hero">
 <div>
 <p class="eyebrow">Coordinación e integrantes · sin contraseña</p>
 <h1>Tu equipo accede por email. Tú coordinas.</h1>
 <p class="sub">Crea tu tablero de tareas, invita por email y asigna responsables. Cada persona lee el tablero del proyecto, modifica sus tareas asignadas y recibe avisos personales.</p>
 <div class="btns">
-<a class="btn primary" href="./acceso">Lanzar app</a>
+<a class="btn" href="./acceso">Lanzar app</a>
 </div>
+</div>
+<figure class="stage" aria-label="Video de la app en funcionamiento" style="margin:0">
+<div class="frame">
+<video autoplay muted loop playsinline preload="metadata" aria-label="Demo sin audio: desde Avisos, Valentina abre la tarea OPS-042 y la pasa de Por hacer a En curso. El nuevo estado aparece en el tablero del equipo.">
+<source src="./tablero-demo-corto.webm" type="video/webm">
+Valentina abre la tarea OPS-042 desde Avisos, cambia su estado a En curso y ve el cambio en el tablero del equipo.
+</video>
+</div>
+</figure>
+</div>
+</div>
+<div class="how">
 <ol class="steps">
 <li><span class="num" aria-hidden="true">1</span><div><strong>Pide tu enlace</strong><p>Escribe nombre@organizacion.com y ábrelo en este dispositivo. Dura 15 minutos, sin contraseña.</p></div></li>
 <li><span class="num" aria-hidden="true">2</span><div><strong>Crea o elige tu equipo</strong><p>Si recibe una invitación, elige el equipo. Si empieza de cero, lo crea y queda como coordinación.</p></div></li>
 <li><span class="num" aria-hidden="true">3</span><div><strong>Invita y asigna</strong><p>La persona se suma cuando confirma su enlace. Coordinación asigna; integrantes actualizan su estado.</p></div></li>
 </ol>
 </div>
-<aside class="card" aria-label="Video de la app en funcionamiento" style="padding:12px">
-<video autoplay muted loop playsinline preload="metadata" style="width:100%;border-radius:8px;background:#000;display:block" aria-label="Demo sin audio: desde Avisos, Valentina abre la tarea OPS-042 y la pasa de Por hacer a En curso. El nuevo estado aparece en el tablero del equipo.">
-<source src="./tablero-demo-corto.webm" type="video/webm">
-Valentina abre la tarea OPS-042 desde Avisos, cambia su estado a En curso y ve el cambio en el tablero del equipo.
-</video>
-</aside>
-</div>
 </main>
 <script>
-(function(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){var v=document.querySelector('aside video');if(v){v.removeAttribute('autoplay');v.pause();v.setAttribute('controls','');}}}catch(e){}})();
+(function(){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){var v=document.querySelector('.frame video');if(v){v.removeAttribute('autoplay');v.pause();v.setAttribute('controls','');}}}catch(e){}})();
 </script>
 </body>
 </html>

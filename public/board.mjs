@@ -23,7 +23,9 @@ function saveTeam(teamId) {
 let board;
 if (initialTeam) {
   board = await loadTeam(initialTeam);
-  if (locationParams.get('vista') === 'mis-tareas') board.navigate('my');
+  const requestedView = locationParams.get('vista');
+  if (requestedView === 'mis-tareas') board.navigate('my');
+  if (requestedView === 'tablero') board.navigate('team');
   saveTeam(initialTeam.id);
 } else {
   if (session) window.location.replace('./acceso?crear=1');

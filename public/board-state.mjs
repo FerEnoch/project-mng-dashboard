@@ -25,10 +25,12 @@ export function formatDate(date) {
 
 export function createBoard(width) {
   const desktop = width > BREAKPOINT;
+  const hasMine = fixtures.some(task => task.ownerId === me.id);
+  const initialView = (desktop || !hasMine) ? 'team' : 'my';
   const state = {
     me: { ...me }, team: { ...team }, tasks: structuredClone(fixtures),
     notice: { taskId: 'OPS-042', assignedBy: 'Julián Costa', date: '2026-10-14' },
-    view: desktop ? 'team' : 'my', selectedTaskId: desktop ? 'OPS-043' : null
+    view: initialView, selectedTaskId: (initialView === 'team' && desktop) ? 'OPS-043' : null
   };
   const teamTasks = () => state.tasks.filter(task => task.teamId === state.team.id);
   const visible = () => teamTasks().filter(task => state.view === 'team' || (state.view === 'my' && task.ownerId === state.me.id));

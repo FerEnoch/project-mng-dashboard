@@ -29,7 +29,7 @@ test('the landing page at / introduces the app with a single Lanzar app call to 
 });
 
 test('team links resolve to the board, never to the landing', async () => {
-  assert.equal(api.teamBoardUrl('eq-1'), './tablero?vista=mis-tareas&equipo=eq-1');
+  assert.equal(api.teamBoardUrl('eq-1'), './tablero?vista=tablero&equipo=eq-1');
   const tablero = await readFile(new URL('../public/tablero.html', import.meta.url), 'utf8');
   assert.ok(tablero.includes('href="./acceso"'), './acceso keeps working from /tablero');
   assert.ok(!tablero.includes('✉ Acceso'), 'S14: the user menu no longer duplicates access');
