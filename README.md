@@ -42,7 +42,7 @@ All user-facing text, accessible labels, sample content and formatted dates use 
 - `public/board.css`: responsive styling, visible focus, reduced-motion support and touch-sized controls.
 - `public/index.html`: the landing page: neutral hero, the three access steps and a single **Lanzar app** link to `./acceso`, with a short silent video of the app.
 - `public/tablero.html`: the semantic app shell of the board and a visible demo disclaimer, served at `/tablero`.
-- `public/tablero-demo-corto.webm`: the placeholder demo video shown on the landing page (replaceable).
+- `public/tablero-demo-corto.webm`: the 20-second silent landing-page tour. Follow OPS-042 from its assignment notice to the “En curso” status on the team board. The matching artboard uses the same film.
 - `public/_redirects`: rewrites `/tablero` to `/tablero.html` on Cloudflare Pages so the landing link works without the extension.
 - `public/acceso.html` and `public/acceso.mjs`: email sign-in, team selection and self-serve team creation.
 - `public/board-api.mjs`: the API-backed data source, with the same surface as the fixture model.
