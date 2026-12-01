@@ -46,6 +46,9 @@ let taskDraft = null;
 let switchingTeam = false;
 let rosterBusy = false;
 let inviteBusy = false;
+// S4: the detail panel's exit animation and the mobile expand tracking.
+let detailCloseTimer = 0;
+let lastRenderedSelection = null;
 
 // S4: the value of the "Invitar un nuevo integrante" option in the
 // responsable selector. It never reaches the API as an assignee id.
@@ -201,12 +204,22 @@ settingsForm?.addEventListener('submit', async (event) => {
     return;
   }
   session.nombre = result.nombre;
+  // S1: the name is saved; reload tasks and notices so every row shows the
+  // new name without waiting for a page reload.
+  let reloaded = true;
+  try {
+    await board.refresh();
+  } catch {
+    reloaded = false;
+  }
   settingsDialog.close();
   applySessionChrome();
   render();
   const feedback = $('feedback');
   feedback.dataset.state = 'saved';
-  feedback.textContent = `Tu nombre visible ahora es ${result.nombre}.`;
+  feedback.textContent = reloaded
+    ? `Tu nombre visible ahora es ${result.nombre}.`
+    : `Tu nombre visible ahora es ${result.nombre}. Recargá la página para ver el tablero actualizado.`;
   $('open-settings')?.focus();
 });
 
@@ -308,7 +321,7 @@ rosterDialog.addEventListener('cancel', event => {
   if (rosterBusy) event.preventDefault();
 });
 
-async function saveRoster(action, { success, self = false, refresh = false, focusAfter } = {}) {
+async function saveRoster(action, { success, self = false, refresh = false, reloadBoard = false, focusAfter } = {}) {
   if (rosterBusy || !board.canCreateTasks) return;
   rosterBusy = true;
   const controls = [...rosterDialog.querySelectorAll('fieldset, button, select')];
@@ -330,6 +343,16 @@ async function saveRoster(action, { success, self = false, refresh = false, focu
       try { await showRoster(); }
       catch { rosterFeedback(`${success} Cerrá y volvé a abrir la lista para actualizarla.`, true); }
     }
+    // S1: a removal releases their tasks server-side; reload the live model
+    // so the grid behind this dialog shows them as Sin asignar.
+    if (reloadBoard) {
+      try {
+        await board.refresh();
+        render();
+      } catch {
+        rosterFeedback(`${success} No pudimos actualizar el tablero. Recargá la página para ver los cambios.`, true);
+      }
+    }
   } catch {
     rosterFeedback('No pudimos guardar el cambio. Probá de nuevo.', true);
   } finally {
@@ -342,8 +365,10 @@ async function saveRoster(action, { success, self = false, refresh = false, focu
 inviteForm.addEventListener('submit', event => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(inviteForm));
+  // S9: the optional mensaje rides along exactly like in the nueva-tarea
+  // modal; the server trims it and adds it to the invitation email.
   void saveRoster(async () => {
-    const result = await board.inviteMember(fields);
+    const result = await board.inviteMember({ email: fields.email, rol: fields.rol, mensaje: fields.mensaje });
     if (result.ok) inviteForm.reset();
     return result;
   }, { focusAfter: () => $('invite-email') });
@@ -365,7 +390,7 @@ rosterList.addEventListener('click', event => {
   if (!button || rosterBusy) return;
   const { member: id, name } = button.closest('[data-member]').dataset;
   if (!window.confirm(`¿Quitar a ${name} de este equipo? Sus tareas quedarán sin responsable.`)) return;
-  void saveRoster(() => board.removeMember(id), { success: 'Integrante eliminado.', self: id === session.id, refresh: true });
+  void saveRoster(() => board.removeMember(id), { success: 'Integrante eliminado.', self: id === session.id, refresh: true, reloadBoard: true });
 });
 const badge = task => `<span class="status ${STATUS_CLASS[task.status] ?? ''}">${escape(task.status)}</span>`;
 const priorityBadge = task => `<span class="priority-badge" data-priority="${escape(task.priority)}">${escape(task.priority)}</span>`;
@@ -427,15 +452,20 @@ function detailContent(task, { inline = false, teamView = false } = {}) {
 }
 
 function renderTable(tasks, selectedId, teamView) {
+  // S3: coordination gets the same edit and delete controls on each team
+  // row, with the same guard as the detail card; the click delegation acts
+  // on them before the row toggle.
+  const actions = teamView && board.canCreateTasks;
+  const controls = task => actions ? `<td class="row-actions"><button class="edit-task" type="button" data-edit="${escape(task.id)}" aria-label="Editar la tarea: ${escape(task.title)}">${PENCIL_ICON}<span>Editar</span></button><button class="delete-task" type="button" data-delete="${escape(task.id)}" aria-label="Eliminar del tablero la tarea: ${escape(task.title)}">${TRASH_ICON}<span>Eliminar</span></button></td>` : '';
   return `<div class="scroll" tabindex="0" role="region" aria-label="${teamView ? 'Tabla de tareas del equipo' : 'Tabla de mis tareas'}"><table${teamView ? ' class="team-task-table"' : ''}>
-    <thead><tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col">Prioridad</th>${teamView ? '<th scope="col">Responsable</th>' : ''}<th scope="col">Vencimiento</th></tr></thead>
+    <thead><tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col">Prioridad</th>${teamView ? '<th scope="col">Responsable</th>' : ''}<th scope="col">Vencimiento</th>${actions ? '<th scope="col" class="row-actions">Acciones</th>' : ''}</tr></thead>
     <tbody>${tasks.map(task => `<tr data-task-id="${task.id}" data-task="${task.id}" class="${task.id === selectedId ? 'selected' : ''}">
       <td><button class="task" type="button" id="toggle-${task.id}" data-task="${task.id}" aria-pressed="${task.id === selectedId}" aria-controls="detail">${escape(task.title)}<span class="task-id">${task.id}</span></button></td>
-      <td>${badge(task)}</td><td>${priorityBadge(task)}</td>${teamView ? `<td class="owner">${owner(task)}</td>` : ''}<td class="due">${due(task)}</td>
+      <td>${badge(task)}</td><td>${priorityBadge(task)}</td>${teamView ? `<td class="owner">${owner(task)}</td>` : ''}<td class="due">${due(task)}</td>${controls(task)}
     </tr>`).join('')}</tbody></table></div>`;
 }
 
-function renderCards(tasks, selectedId, teamView) {
+function renderCards(tasks, selectedId, teamView, freshId = null) {
   return tasks.map(task => {
     const expanded = task.id === selectedId;
     const action = expanded ? 'Cerrar detalle' : teamView ? 'Ver detalle' : 'Ver y actualizar';
@@ -453,7 +483,7 @@ function renderCards(tasks, selectedId, teamView) {
         </div>
         <button class="view-task" ${toggle}><span>${action}</span>${icon}</button>`;
     return `<article class="task-card${teamView ? ' team-task-card' : ''}" data-task-id="${task.id}" data-task="${task.id}">${summary}
-      <div class="expanded" id="detail-${task.id}" role="region" aria-labelledby="heading-${task.id}"${expanded ? '' : ' hidden'}>${expanded ? detailContent(task, { inline: true, teamView }) : ''}</div>
+      <div class="expanded${expanded && task.id === freshId ? ' expanding' : ''}" id="detail-${task.id}" role="region" aria-labelledby="heading-${task.id}"${expanded ? '' : ' hidden'}>${expanded ? detailContent(task, { inline: true, teamView }) : ''}</div>
     </article>`;
   }).join('');
 }
@@ -502,7 +532,7 @@ function renderInbox(state) {
     <h2>Una tarea tiene tu nombre.</h2>
     <p>${escape(state.notice.assignedBy)} te asignó una tarea en ${escape(state.team.name)}.</p>
     <h3>${escape(task.title)}</h3><p>${escape(task.description)}</p>
-    <p class="inbox-meta">${task.id} · Vence el ${escape(formatDate(task.due))} · Prioridad ${escape(task.priority.toLowerCase())}</p>
+    <p class="inbox-meta">Vence el ${escape(formatDate(task.due))} · Prioridad ${escape(task.priority.toLowerCase())}</p>
     <button type="button" class="primary" id="open-assignment">Abrir tu tarea</button>
     <p class="local-note">Un aviso de ejemplo. No hay mensajes en vivo ni se envió ninguna notificación.</p>
   </article>`;
@@ -530,6 +560,12 @@ function render() {
   $('inbox-view').hidden = !inbox;
   newTaskButton.hidden = !teamView || !board.canCreateTasks;
   newTaskButton.disabled = switchingTeam;
+  // S12: a subtle badge on the Avisos entry counts what the member has not
+  // seen yet; the inbox view itself keeps announcing its own totals.
+  const pending = demo ? (state.notice ? 1 : 0) : (state.notices ?? []).filter(notice => !notice.leido).length;
+  const inboxCount = $('nav-inbox-count');
+  inboxCount.hidden = pending === 0;
+  inboxCount.textContent = pending > 9 ? '9+' : String(pending);
   if (inbox) { renderInbox(state); return; }
   $('notice-link').hidden = state.view !== 'my' || !state.notice;
   if (!demo && state.notice) {
@@ -538,15 +574,37 @@ function render() {
   $('list-title').textContent = state.view === 'my' ? 'Asignadas a vos' : 'Tareas del equipo';
   const tasks = board.visibleTasks();
   $('count').textContent = `${tasks.length} tareas · ${state.view === 'my' ? 'asignadas a vos' : 'equipo actual'}`;
+  // S4: only a fresh mobile expansion animates; content updates inside an
+  // open detail never replay the entrance.
+  const freshExpandId = mobile.matches && state.selectedTaskId !== lastRenderedSelection ? state.selectedTaskId : null;
+  lastRenderedSelection = state.selectedTaskId;
   $('tasks').innerHTML = tasks.length
-    ? (mobile.matches ? renderCards(tasks, state.selectedTaskId, teamView) : renderTable(tasks, state.selectedTaskId, teamView))
-    : '<p class="empty">No hay tareas para mostrar en esta vista. Consultá el tablero del equipo.</p>';
+    ? (mobile.matches ? renderCards(tasks, state.selectedTaskId, teamView, freshExpandId) : renderTable(tasks, state.selectedTaskId, teamView))
+    : `<p class="empty">${teamView ? 'No hay tareas para mostrar en el tablero del equipo todavía.' : 'No hay tareas para mostrar en esta vista. Consultá el tablero del equipo.'}</p>`;
   const selected = board.selectedTask();
   const detail = $('detail');
-  detail.hidden = mobile.matches || !selected;
-  detail.innerHTML = detail.hidden ? '' : `<div class="detail-top"><span class="eyebrow">${selected.id}</span>
-    <div class="detail-actions"><span class="small">Detalle de la tarea</span><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
-  </div><h2 id="detail-title" class="keyboard-focus-ring" tabindex="-1">${escape(selected.title)}</h2>${detailContent(selected, { teamView })}`;
+  // S4: the desktop detail fades out before hiding, so the table widening
+  // reads as one motion; a new selection cancels the pending close.
+  if (mobile.matches || !selected) {
+    if (!detail.hidden && !detail.classList.contains('closing')) {
+      detail.classList.add('closing');
+      clearTimeout(detailCloseTimer);
+      detailCloseTimer = setTimeout(() => {
+        detail.classList.remove('closing');
+        detail.hidden = true;
+        detail.innerHTML = '';
+      }, 190);
+    }
+  } else {
+    clearTimeout(detailCloseTimer);
+    detail.classList.remove('closing');
+    detail.hidden = false;
+    // S13: the detail header names the task, never its raw id; a small
+    // caption replaces the id eyebrow.
+    detail.innerHTML = `<div class="detail-top"><span class="small">Detalle de la tarea</span>
+      <div class="detail-actions"><button class="close-detail" type="button" data-task="${selected.id}" data-close-detail aria-label="Cerrar detalle"><span aria-hidden="true">×</span></button></div>
+    </div><h2 id="detail-title" class="keyboard-focus-ring" tabindex="-1">${escape(selected.title)}</h2>${detailContent(selected, { teamView })}`;
+  }
 }
 
 function createFeedback(message, error = false) {
@@ -706,7 +764,7 @@ async function confirmDeleteTask(id) {
   if (!board.canCreateTasks || switchingTeam || taskDraft) return;
   const task = board.visibleTasks().find(item => item.id === id);
   if (!task) return;
-  if (!window.confirm(`¿Eliminar del tablero la tarea ${task.id}? Se borra para todo el equipo y no se puede deshacer.`)) return;
+  if (!window.confirm(`¿Eliminar del tablero la tarea «${task.title}»? Se borra para todo el equipo y no se puede deshacer.`)) return;
   const deletingBoard = board;
   let result;
   try {
@@ -797,6 +855,8 @@ $('board-view').addEventListener('click', event => {
     void confirmDeleteTask(trash.dataset.delete);
     return;
   }
+  // A miss inside the actions cell never toggles the row behind it.
+  if (event.target.closest('.row-actions')) return;
   const button = event.target.closest('[data-task]');
   if (!button) return;
   // A tap inside an open inline detail acts on the detail itself, never on the row.
@@ -880,10 +940,57 @@ mobile.addEventListener('change', () => {
 });
 applySessionChrome();
 render();
+// S8: a light poll keeps the Avisos badge and the assignment banner fresh
+// while the tab is visible; "online" here just means the page is open. No
+// sockets and no Web Push: the email stays the async channel.
+const NOTICE_POLL_MS = 30_000;
+let noticePollBusy = false;
+async function pollLiveNotices() {
+  if (demo || noticePollBusy || sessionGuard?.changed) return;
+  if (switchingTeam || taskDraft?.saving || rosterBusy) return;
+  const current = board;
+  const before = (current.snapshot().notices ?? []).map(notice => notice.id);
+  noticePollBusy = true;
+  try {
+    await current.refreshNotices();
+  } catch {
+    // A failed poll is silent; the next cycle retries.
+  } finally {
+    noticePollBusy = false;
+  }
+  if (board !== current || sessionGuard?.changed) return;
+  const notices = current.snapshot().notices ?? [];
+  const afterIds = notices.map(notice => notice.id);
+  if (afterIds.length === before.length && afterIds.every(id => before.includes(id))) return;
+  const newUnseen = notices.filter(notice => !notice.leido && !before.includes(notice.id));
+  // A new notice means the data changed behind the task list too: reload it
+  // so the fresh assignment is already in Mis tareas, without waiting for a
+  // page refresh.
+  if (newUnseen.length) {
+    try {
+      await current.refresh();
+    } catch {
+      // The notice still shows; the tasks catch up on the next cycle.
+    }
+    if (board !== current || sessionGuard?.changed) return;
+  }
+  render();
+  if (newUnseen.length) {
+    const feedback = $('feedback');
+    feedback.dataset.state = 'saved';
+    feedback.textContent = newUnseen[0].titulo;
+  }
+}
 if (sessionGuard) {
   const revalidateWhenVisible = () => {
-    if (document.visibilityState === 'visible') void sessionGuard.revalidate();
+    if (document.visibilityState === 'visible') {
+      void sessionGuard.revalidate();
+      void pollLiveNotices();
+    }
   };
   window.addEventListener('focus', revalidateWhenVisible);
   document.addEventListener('visibilitychange', revalidateWhenVisible);
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void pollLiveNotices();
+  }, NOTICE_POLL_MS);
 }

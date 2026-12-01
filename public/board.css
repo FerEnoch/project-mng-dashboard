@@ -6,6 +6,8 @@
   --accent: #5535b7;
   --tint: #f0ebfc;
   --ground: #f6f6f9;
+  /* S4: natural deceleration for entrances and layout shifts. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--ground);
@@ -16,6 +18,8 @@ button, select { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 button { min-height: 44px; padding: 10px 14px; border: 1px solid #92929f; border-radius: 7px; background: white; }
 button:hover { background: var(--tint); }
+/* S4: quiet hover and selection feedback everywhere. */
+button, tbody tr { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 /* S1: the tabindex="-1" targets receive script focus (for screen readers) on
    pointer flows too; the ring only appears for genuine keyboard focus. */
@@ -37,17 +41,19 @@ h1, h2, h3 { font-weight: 650; }
 .workspace strong { color: var(--ink); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .team-switch { position: relative; margin-right: auto; min-width: 0; max-width: 100%; }
-.team-switch summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 12px; border: 1px solid #cfc7e6; border-radius: 10px; background: #faf8ff; cursor: pointer; }
+.team-switch summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 12px; border: 1px solid #cfc7e6; border-radius: 10px; background: #faf8ff; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
 .team-switch summary::-webkit-details-marker { display: none; }
 .team-switch summary:hover, .team-switch[open] summary { border-color: #ada0d5; background: var(--tint); }
 .team-switch-title { display: grid; min-width: 0; line-height: 1.3; }
 .team-switch-title .eyebrow { font-size: 9px; letter-spacing: 1px; }
 .team-switch-title strong { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.chevron { width: 7px; height: 7px; margin: -4px 2px 0; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); flex-shrink: 0; }
+.chevron { width: 7px; height: 7px; margin: -4px 2px 0; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); flex-shrink: 0; transition: transform 200ms ease; }
 .team-switch[open] .chevron { margin-top: 3px; transform: rotate(225deg); }
 .role-badge { display: inline-block; padding: 2px 8px; border: 1px solid #dfdce7; border-radius: 999px; background: #f5f3f8; color: #514b60; font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 2px rgb(32 33 42 / 8%); }
 .role-badge[data-role="coordinador"] { border-color: #d1c5f1; background: var(--tint); color: #4f309e; }
-.switch-panel { position: absolute; z-index: 2; inset-inline-start: 0; top: calc(100% + 8px); width: max(100%, 280px); max-width: min(420px, calc(100vw - 48px)); padding: 8px; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 30px rgb(32 33 42 / 16%); }
+.switch-panel { position: absolute; z-index: 2; inset-inline-start: 0; top: calc(100% + 8px); width: max(100%, 280px); max-width: min(420px, calc(100vw - 48px)); padding: 8px; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 30px rgb(32 33 42 / 16%); animation: panel-in 220ms var(--ease-out-quint); }
+/* S4: the user card and the team switcher animate in when they open. */
+@keyframes panel-in { from { opacity: 0; transform: translateY(-6px) scale(0.99); } }
 .team-list, .roster-list { list-style: none; padding: 0; margin: 0; }
 .switch-panel .team-list { max-height: min(40dvh, 340px); overflow-y: auto; padding: 4px; }
 .team-option { display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 10px; width: 100%; min-height: 46px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
@@ -60,7 +66,7 @@ h1, h2, h3 { font-weight: 650; }
 .profile-menu { margin-left: auto; }
 .profile-menu summary { gap: 9px; }
 .profile-menu .profile-name { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
-.profile-menu .switch-panel { right: 0; left: auto; min-width: min(300px, calc(100vw - 32px)); }
+.profile-menu .switch-panel { right: 0; left: auto; min-width: min(390px, calc(100vw - 32px)); }
 .menu-label { margin: 2px 0 4px; }
 .menu-current { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
 .menu-current strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -84,8 +90,8 @@ h1, h2, h3 { font-weight: 650; }
 .menu-team-sub { display: flex; align-items: center; gap: 4px; padding: 0 6px 2px 54px; }
 .menu-team-role { font-size: 12px; color: var(--muted); min-width: 13ch; }
 .menu-team-stat { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; color: var(--muted); border-radius: 6px; padding: 4px 6px; }
-.menu-team-members { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
-.menu-team-members:hover { color: var(--accent); background: rgb(85 53 183 / 10%); }
+.menu-team-members { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid #d5d2e0; border-radius: 8px; background: #fff; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+.menu-team-members:hover { color: var(--accent); border-color: #ada0d5; background: var(--tint); }
 .menu-settings { margin: 10px 14px 4px; display: flex; align-items: center; gap: 8px; width: calc(100% - 28px); min-height: 44px; padding: 8px 10px; font-size: 12.5px; font-weight: 650; color: var(--ink); background: none; border: 0; border-radius: 7px; text-align: left; }
 .menu-settings:hover { background: var(--tint); color: var(--accent); }
 .menu-soon { margin: 10px 14px 4px; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 12.5px; color: var(--muted); }
@@ -98,14 +104,17 @@ h1, h2, h3 { font-weight: 650; }
 .navigation button[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 750; }
 .navigation button:hover { background: #f0edf5; }
 .navigation button > span:first-child { font-size: 20px; line-height: 1; }
+/* S12: a subtle pill on the Avisos entry counts pending notices. */
+.nav-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 750; line-height: 1; }
 main { max-width: 1600px; margin: auto; padding: 24px 40px; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
 .eyebrow { text-transform: uppercase; letter-spacing: 1.4px; font-size: 11px; font-weight: 750; color: var(--muted); }
 h1 { font-size: 30px; line-height: 1.2; letter-spacing: -1px; margin: 8px 0 10px; }
 .subtitle { color: var(--muted); }
 .sample { font-size: 11px; font-weight: 700; color: #514d61; background: #eae8f0; border-radius: 4px; padding: 5px 9px; white-space: nowrap; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 388px; gap: 20px; align-items: start; }
-.layout:has(> .detail[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 388px; gap: 20px; align-items: start; transition: grid-template-columns 320ms var(--ease-out-quint), gap 320ms var(--ease-out-quint); }
+/* S4: the closed column keeps both tracks so the widening animates. */
+.layout:has(> .detail[hidden]) { grid-template-columns: minmax(0, 1fr) 0px; gap: 0px; }
 .grid-panel, .detail, .inbox-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: white; }
 .grid-panel { overflow: hidden; }
 .toolbar { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -137,6 +146,7 @@ tr[data-task] { cursor: pointer; }
 .edit-task { color: var(--accent); }
 .edit-task + .delete-task { margin-left: 8px; }
 .delete-task { color: #8f272c; }
+th.row-actions, td.row-actions { width: 1%; text-align: right; white-space: nowrap; }
 .pending-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid #ebd19a; border-radius: 999px; background: #fff2d6; color: #754614; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .my-task-link { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 4px 2px; background: none; color: var(--accent); font-size: 13px; font-weight: 650; }
 .my-task-link:hover { background: none; text-decoration: underline; }
@@ -148,6 +158,12 @@ tr[data-task] { cursor: pointer; }
 .owner, .due { white-space: nowrap; }
 .grid-foot { padding: 12px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
 .detail { padding: 24px; border-top: 3px solid var(--accent); }
+/* S4: the desktop detail animates in on every appearance; the closing class
+   is added by the page right before the panel hides. */
+.detail { animation: detail-in 260ms var(--ease-out-quint); }
+.detail.closing { animation: detail-out 190ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+@keyframes detail-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes detail-out { to { opacity: 0; transform: translateY(6px); } }
 .detail-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .detail-actions { display: flex; align-items: center; gap: 8px; }
 .close-detail { width: 44px; flex-shrink: 0; padding: 0; color: var(--muted); font-size: 24px; line-height: 1; }
@@ -172,10 +188,15 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
 .toolbar:has(.new-task:not([hidden])) #scope { margin-inline-start: auto; }
 .create-task-dialog { width: min(540px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1px solid var(--line); border-block-start: 3px solid var(--accent); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 8px 32px rgb(32 33 42 / 18%); }
 .create-task-dialog::backdrop { background: rgb(32 33 42 / 48%); }
+/* S4: dialogs and their backdrop animate in. */
+.create-task-dialog[open] { animation: dialog-in 240ms var(--ease-out-quint); }
+.create-task-dialog::backdrop { animation: backdrop-in 240ms ease-out; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes backdrop-in { from { opacity: 0; } }
 .create-task-dialog h2 { margin: 0 0 3px; }
 .create-task-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; padding: 0; border: 0; margin: 16px 0 0; }
 .create-task-fields .full-field { grid-column: 1 / -1; }
-.create-task-fields input, .create-task-fields textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px; border: 1px solid #92929f; border-radius: 6px; background: white; color: inherit; font: inherit; }
+.create-task-fields input, .create-task-fields textarea, .full-field input, .full-field textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px; border: 1px solid #92929f; border-radius: 6px; background: white; color: inherit; font: inherit; }
 .create-task-fields textarea { resize: vertical; }
 .create-task-status { font-size: 13px; color: var(--muted); }
 .create-task-status:not(:empty) { margin-top: 12px; }
@@ -257,11 +278,15 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
   .task-meta .you { display: inline; }
   .view-task { width: 100%; border-radius: 0; border: 0; border-top: 1px solid var(--line); background: #fcfcfe; color: var(--accent); font-size: 13px; font-weight: 650; padding: 12px 17px; text-align: left; display: flex; justify-content: space-between; gap: 12px; }
   .expanded { padding: 17px; border-top: 1px solid var(--line); font-size: 13px; }
+  /* S4: a fresh mobile expansion slides in once; updates never replay it. */
+  .expanded.expanding { animation: expand-in 240ms var(--ease-out-quint); }
+  @keyframes expand-in { from { opacity: 0; transform: translateY(-6px); } }
   .expanded .description { margin-bottom: 14px; }
   .notice { padding: 12px; font-size: 12px; }
   .local-note { font-size: 11px; }
   .navigation { position: fixed; bottom: 0; left: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #fff; border-top: 1px solid var(--line); padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); z-index: 2; }
-  .navigation button { min-height: 58px; flex-direction: column; padding: 7px 4px; gap: 4px; font-size: 11px; }
+  .navigation button { position: relative; min-height: 58px; flex-direction: column; padding: 7px 4px; gap: 4px; font-size: 11px; }
+  .nav-badge { position: absolute; top: 7px; right: 14px; }
   .demo-note { font-size: 11px; }
   .inbox-card { padding: 18px; }
 }
@@ -271,7 +296,7 @@ select { width: 100%; min-height: 46px; border: 1px solid #92929f; border-radius
   .switch-panel { inset-inline: 0; }
   .create-task-dialog { padding: 16px; }
   .create-task-fields { grid-template-columns: minmax(0, 1fr); }
-  .create-task-fields input, .create-task-fields textarea, .create-task-fields select { font-size: 16px; }
+  .create-task-fields input, .create-task-fields textarea, .create-task-fields select, .full-field input, .full-field textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

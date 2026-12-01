@@ -6,6 +6,7 @@ import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { listarEquipos } from '../functions/_shared/equipos.mjs';
 import { actualizarPerfil } from '../functions/_shared/equipos.mjs';
+import { listarTareas } from '../functions/_shared/tareas.mjs';
 
 const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
   .map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n');
@@ -109,6 +110,27 @@ test('PATCH /api/perfil exige sesión y mismo origen', async () => {
     const wrongOrigin = await call(actualizarPerfil, patchRequest({ nombreVisible: 'Alguien' }, cookie, 'https://otro.example'), env);
     assert.equal(wrongOrigin.status, 403);
     assert.deepEqual(await wrongOrigin.json(), { ok: false, error: 'Origen no permitido.' });
+  } finally {
+    db.close();
+  }
+});
+
+test('el cambio de nombre visible se refleja en las tareas que el tablero recarga', async () => {
+  const db = seed();
+  try {
+    const now = new Date().toISOString();
+    db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-0001','eq-operaciones','Revisar el presupuesto','Comparar la versión revisada.','en curso','alta','usr-valentina','usr-valentina','2026-10-15','${now}','${now}')`);
+    const env = makeEnv(db);
+    const cookie = await signIn(env);
+    const tareasRequest = () => call(listarTareas, new Request(`${ORIGIN}/api/equipos/eq-operaciones/tareas`, { headers: { cookie } }), env, { equipo: 'eq-operaciones' });
+    const before = await (await tareasRequest()).json();
+    assert.deepEqual(before.tareas[0].responsable, { id: 'usr-valentina', nombre: 'Valentina Ruiz' });
+    const response = await call(actualizarPerfil, patchRequest({ nombreVisible: 'Valen Nueva' }, cookie), env);
+    assert.equal(response.status, 200);
+    // S1: this is the data the board refresh consumes after a name change,
+    // so the reloaded grid shows the new name without a page reload.
+    const after = await (await tareasRequest()).json();
+    assert.deepEqual(after.tareas[0].responsable, { id: 'usr-valentina', nombre: 'Valen Nueva' });
   } finally {
     db.close();
   }

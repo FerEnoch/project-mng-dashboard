@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTestD1 } from '../tools/sqlite-d1.mjs';
 import { listarAvisos, marcarAvisoLeido, eliminarAviso } from '../functions/_shared/avisos.mjs';
-import { crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+import { crearTarea, actualizarTarea, eliminarTarea } from '../functions/_shared/tareas.mjs';
 
 const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql']
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'))
@@ -73,15 +73,20 @@ test('asignar una tarea genera un aviso y un email para el responsable', async (
       responsable: 'usr-integrante'
     }, { cookie }), env, { equipo: 'eq-operaciones' });
     assert.equal(response.status, 201);
+    const tarea = (await response.json()).tarea;
 
     const avisos = db.query('SELECT * FROM notices');
     assert.equal(avisos.length, 1, 'Debe existir un aviso para la persona asignada');
     assert.equal(avisos[0].user_id, 'usr-integrante');
     assert.equal(avisos[0].read_at, null);
+    assert.equal(avisos[0].title, 'Te asignaron la tarea Confirmar la sala del cliente', 'el aviso se dirige por el título');
+    assert.ok(!avisos[0].title.includes(tarea.id), 'el aviso no usa el identificador de la tarea');
     assert.equal(mail.calls.length, 1, 'Debe enviarse un email');
     const payload = JSON.parse(mail.calls[0].init.body);
     assert.deepEqual(payload.to, ['integrante@ejemplo.com']);
     assert.ok(payload.subject.includes('Confirmar la sala del cliente'));
+    assert.ok(payload.text.includes('Confirmar la sala del cliente'), 'el email nombra el título');
+    assert.ok(!payload.text.includes(tarea.id), 'el email no menciona el identificador');
   } finally {
     mail.restore();
     db.close();
@@ -216,7 +221,7 @@ test('la coordinación edita una tarea y el responsable recibe un aviso y un ema
     assert.equal(edicion.length, 1, 'la edición genera su propio aviso');
     assert.equal(edicion[0].user_id, 'usr-integrante');
     assert.equal(edicion[0].task_id, tarea.id);
-    assert.equal(edicion[0].title, `Editaron la tarea ${tarea.id}`);
+    assert.equal(edicion[0].title, 'Editaron la tarea Guía de bienvenida revisada', 'el aviso de edición se dirige por el título');
     assert.equal(edicion[0].read_at, null);
     assert.equal(db.query("SELECT COUNT(*) AS total FROM notices WHERE kind = 'asignacion'")[0].total, 1, 'la asignación original no se duplica');
 
@@ -224,8 +229,11 @@ test('la coordinación edita una tarea y el responsable recibe un aviso y un ema
     const payload = JSON.parse(mail.calls[1].init.body);
     assert.deepEqual(payload.to, ['integrante@ejemplo.com']);
     assert.ok(payload.subject.includes('Guía de bienvenida revisada'));
+    assert.ok(!payload.subject.includes(tarea.id), 'el asunto no usa el identificador');
     assert.ok(!payload.text.includes('te asignaron'), 'no reusa el texto de asignación');
     assert.ok(payload.text.includes('editaron'), 'informa la edición');
+    assert.ok(payload.text.includes('Guía de bienvenida revisada'), 'el email nombra el título');
+    assert.ok(!payload.text.includes(tarea.id), 'el email no menciona el identificador');
   } finally {
     mail.restore();
     db.close();
@@ -299,6 +307,70 @@ test('una edición que cambia de responsable sigue el flujo de reasignación', a
     const payload = JSON.parse(mail.calls.at(-1).init.body);
     assert.deepEqual(payload.to, ['segundo@ejemplo.com']);
     assert.ok(payload.subject.includes('asignaron'), 'usa el email de asignación');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('eliminar una tarea con responsable le avisa por mail, sin link', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const now = new Date().toISOString();
+    db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-BORRAME','eq-operaciones','Preparar la reunión mensual','','pendiente','media','usr-integrante','usr-valentina',NULL,'${now}','${now}')`);
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    const removed = await call(eliminarTarea, request('DELETE', '/api/equipos/eq-operaciones/tareas/TSK-BORRAME', undefined, { cookie }), env, { equipo: 'eq-operaciones', tarea: 'TSK-BORRAME' });
+    assert.equal(removed.status, 200);
+    assert.deepEqual(await removed.json(), { ok: true });
+    assert.equal(mail.calls.length, 1, 'se envía un único email de eliminación');
+    const payload = JSON.parse(mail.calls[0].init.body);
+    assert.deepEqual(payload.to, ['integrante@ejemplo.com'], 'va a quien tenía la tarea');
+    assert.ok(payload.subject.includes('Eliminaron tu tarea'), 'el asunto informa la eliminación');
+    assert.ok(payload.subject.includes('Preparar la reunión mensual'), 'el asunto usa el título');
+    assert.ok(payload.text.includes('eliminaron'), 'el email informa la eliminación');
+    assert.ok(!payload.text.includes('TSK-BORRAME'), 'el email no se dirige por el identificador');
+    assert.ok(!payload.text.includes(ORIGIN), 'sin link: la tarea ya no existe');
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM tasks WHERE id = 'TSK-BORRAME'")[0].total, 0);
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('eliminar una tarea sin responsable o propia no envía mail', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const now = new Date().toISOString();
+    db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-LIBRE','eq-operaciones','Tarea sin responsable','','pendiente','media',NULL,'usr-valentina',NULL,'${now}','${now}')`);
+    db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-PROPIA','eq-operaciones','Tarea propia de la coordinación','','pendiente','media','usr-valentina','usr-valentina',NULL,'${now}','${now}')`);
+    const { env, cookie } = await sessionFor(db, 'usr-valentina');
+    for (const id of ['TSK-LIBRE', 'TSK-PROPIA']) {
+      const removed = await call(eliminarTarea, request('DELETE', `/api/equipos/eq-operaciones/tareas/${id}`, undefined, { cookie }), env, { equipo: 'eq-operaciones', tarea: id });
+      assert.equal(removed.status, 200, id);
+    }
+    assert.equal(mail.calls.length, 0, 'ni la tarea sin responsable ni la propia generan email');
+  } finally {
+    mail.restore();
+    db.close();
+  }
+});
+
+test('borrados rechazados no envían mail y dejan la tarea intacta', async () => {
+  const db = seed();
+  const mail = captureMail();
+  try {
+    const now = new Date().toISOString();
+    db.exec(`INSERT INTO tasks (id,team_id,title,description,status,priority,assignee_id,created_by,due_date,created_at,updated_at) VALUES ('TSK-INTACTA','eq-operaciones','Tarea que nadie borró aún','','pendiente','media','usr-integrante','usr-valentina',NULL,'${now}','${now}')`);
+    const admin = await sessionFor(db, 'usr-valentina');
+    const member = await sessionFor(db, 'usr-integrante');
+    const forbidden = await call(eliminarTarea, request('DELETE', '/api/equipos/eq-operaciones/tareas/TSK-INTACTA', undefined, { cookie: member.cookie }), member.env, { equipo: 'eq-operaciones', tarea: 'TSK-INTACTA' });
+    assert.equal(forbidden.status, 403);
+    const ajena = await call(eliminarTarea, request('DELETE', '/api/equipos/eq-operaciones/tareas/TSK-INEXISTENTE', undefined, { cookie: admin.cookie }), admin.env, { equipo: 'eq-operaciones', tarea: 'TSK-INEXISTENTE' });
+    assert.equal(ajena.status, 404);
+    assert.equal(mail.calls.length, 0, 'ningún borrado rechazado envía email');
+    assert.equal(db.query("SELECT COUNT(*) AS total FROM tasks WHERE id = 'TSK-INTACTA'")[0].total, 1, 'la tarea sigue en el tablero');
   } finally {
     mail.restore();
     db.close();

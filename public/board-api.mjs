@@ -184,6 +184,11 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
   return {
     isLive: true,
     canCreateTasks: equipo.rol === 'coordinador',
+    // S1: roster removals and profile changes mutate team data server-side;
+    // the page reloads tasks and notices through this instead of a full reload.
+    refresh: () => load(),
+    // S8: the visible-tab notice poll refreshes avisos without touching tasks.
+    refreshNotices: () => loadNotices(),
     async loadMembers() {
       const response = await fetch(`${teamPath}/integrantes`, { credentials: 'same-origin' });
       const payload = await response.json().catch(() => ({}));
@@ -203,7 +208,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const created = toTask(result.payload.tarea, state.team.id);
       state.tasks.push(created);
-      return { ok: true, id: created.id, message: `Tarea ${created.id} creada.` };
+      return { ok: true, id: created.id, message: `Tarea «${created.title}» creada.` };
     },
     // Coordinator edit: saves through the existing PATCH and refreshes the
     // stored task so the board reflects the change without a reload.
@@ -212,7 +217,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const updated = toTask(result.payload.tarea, state.team.id);
       state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
-      return { ok: true, id: updated.id, message: `Tarea ${id} actualizada.` };
+      return { ok: true, id: updated.id, message: `Tarea «${updated.title}» actualizada.` };
     },
     // Coordination clears tasks off the team board in any status (D1). The
     // client guard mirrors the server rules so a refused delete never leaves
@@ -225,7 +230,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       state.tasks = state.tasks.filter((item) => item.id !== id);
       if (state.selectedTaskId === id) state.selectedTaskId = null;
-      return { ok: true, message: `Tarea ${id} eliminada del tablero.` };
+      return { ok: true, message: `Tarea «${task.title}» eliminada del tablero.` };
     },
     snapshot: () => structuredClone(state),
     visibleTasks: () => structuredClone(visible()),
@@ -267,6 +272,15 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
         confirmed = false;
       }
       if (!confirmed) return;
+      // The notice can outrun the task list: the visible-tab poll refreshes
+      // notices only, so reload the board before switching — the task must
+      // already be in Mis tareas when the view lands there, without a page
+      // reload.
+      try {
+        await load();
+      } catch {
+        // A failed reload keeps the switch; the next poll brings the task.
+      }
       state.notices = state.notices.filter((notice) => notice.id !== noticeId);
       state.notice = state.notices.find((notice) => !notice.leido) ?? state.notices[0] ?? null;
       state.view = 'my';
@@ -286,7 +300,7 @@ export async function createApiBoard(width, { equipo, member, sessionGuard = cre
       if (!result.ok) return result;
       const updated = toTask(result.payload.tarea, state.team.id);
       state.tasks = state.tasks.map((item) => (item.id === updated.id ? updated : item));
-      return { ok: true, message: `Tarea ${id} actualizada: ${status}.` };
+      return { ok: true, message: `Tarea «${task.title}» actualizada: ${status}.` };
     }
   };
 }

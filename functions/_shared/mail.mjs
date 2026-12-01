@@ -69,7 +69,7 @@ export async function sendInvitationLink(env, { to, link, idempotencyKey, nombre
 }
 
 // Assignment notice for the member that received a task.
-export async function sendAssignmentNotice(env, { to, taskTitle, taskId, teamName, link, idempotencyKey }) {
+export async function sendAssignmentNotice(env, { to, taskTitle, teamName, link, idempotencyKey }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -84,9 +84,7 @@ export async function sendAssignmentNotice(env, { to, taskTitle, taskId, teamNam
       text: [
         'Hola,',
         '',
-        `En ${teamName} te asignaron la tarea ${taskId}:`,
-        '',
-        taskTitle,
+        `En ${teamName} te asignaron la tarea ${taskTitle}.`,
         '',
         `Abrila en el tablero: ${link}`,
         '',
@@ -100,7 +98,7 @@ export async function sendAssignmentNotice(env, { to, taskTitle, taskId, teamNam
 
 // Edit notice for the member whose task was changed by coordination. It has
 // its own wording: an edit is not a new assignment.
-export async function sendEditNotice(env, { to, taskTitle, taskId, teamName, link, idempotencyKey }) {
+export async function sendEditNotice(env, { to, taskTitle, teamName, link, idempotencyKey }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -115,11 +113,36 @@ export async function sendEditNotice(env, { to, taskTitle, taskId, teamName, lin
       text: [
         'Hola,',
         '',
-        `En ${teamName} editaron la tarea ${taskId} que tenés a tu cargo:`,
-        '',
-        taskTitle,
+        `En ${teamName} editaron la tarea ${taskTitle} que tenés a tu cargo.`,
         '',
         `Abrila en el tablero: ${link}`,
+        '',
+        'Si no esperabas este aviso, avisá a tu coordinación.'
+      ].join('\n')
+    })
+  });
+  if (!response.ok) throw new Error('email_delivery_failed');
+  return { sent: true };
+}
+
+// Deletion notice for the member whose task was removed. There is no link:
+// the task no longer exists, so the email only says what happened.
+export async function sendDeletionNotice(env, { to, taskTitle, teamName, idempotencyKey }) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'content-type': 'application/json',
+      'idempotency-key': idempotencyKey
+    },
+    body: JSON.stringify({
+      from: env.MAIL_FROM,
+      to: [to],
+      subject: `Eliminaron tu tarea: ${taskTitle}`,
+      text: [
+        'Hola,',
+        '',
+        `En ${teamName} eliminaron la tarea ${taskTitle} que tenías a tu cargo.`,
         '',
         'Si no esperabas este aviso, avisá a tu coordinación.'
       ].join('\n')

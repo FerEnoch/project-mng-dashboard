@@ -66,7 +66,7 @@ export function createBoard(width) {
       if (task.ownerId !== state.me.id) return { ok: false, message: 'Solo podés actualizar las tareas que tenés asignadas.' };
       if (!statuses.includes(status)) return { ok: false, message: 'Elegí un estado válido.' };
       task.status = status;
-      return { ok: true, message: `Estado actualizado en esta demo: ${id} · ${status}.` };
+      return { ok: true, message: `Estado actualizado en esta demo: ${task.title} · ${status}.` };
     }
   };
 }
