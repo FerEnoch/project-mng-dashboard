@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "02-demo-en-paralelo.html",
+  "handoffs": {
+    "02-demo-en-paralelo.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-01T12:30:47.030Z",
+      "startedAt": "2026-12-01T12:30:53.707Z",
+      "implementedAt": "2026-12-01T12:31:38.379Z",
+      "note": "Landing 02 en paralelo implementada en public/index.html: header solo marca, hero 5/8 con stage tint y video local autoplay muted, pasos en franja de 3 columnas. Copy intacto, 1 CTA a ./acceso, 46 tests en verde.",
+      "previewUrl": "http://127.0.0.1:4173/"
+    }
+  }
+}

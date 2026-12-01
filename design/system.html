@@ -21,7 +21,7 @@ code{font:inherit}
 <main id="contenido" tabindex="-1">
 <p class="eyebrow">Biblioteca de diseño</p>
 <h1>Sistema visual de Norte</h1>
-<p class="muted">Referencia sincronizada desde la hoja de estilos del tablero: <code>public/board.css</code>. La variante cálida de abajo rige solo para los prototipos <code>design/alta-y-correo/</code>.</p>
+<p class="muted">Referencia sincronizada desde <code>public/board.css</code> y los estilos de portada de <code>public/index.html</code>. La variante cálida de abajo rige solo para los prototipos <code>design/alta-y-correo/</code>.</p>
 <div class="layout">
 <div class="stack">
 <section class="card" aria-labelledby="paleta"><h2 id="paleta">Paleta</h2>
@@ -41,6 +41,7 @@ code{font:inherit}
 <li class="swatch"><i style="--fill:#f7f6fa"></i>Estado · #f7f6fa</li><li class="swatch"><i style="--fill:#484350"></i>Texto de estado · #484350</li><li class="swatch"><i style="--fill:#d9d5e3"></i>Borde de estado · #d9d5e3</li>
 <li class="swatch"><i style="--fill:#4f309e"></i>Estado violeta · #4f309e</li><li class="swatch"><i style="--fill:#d1c5f1"></i>Borde violeta · #d1c5f1</li><li class="swatch"><i style="--fill:#f6f5f8"></i>Aviso · #f6f5f8</li>
 <li class="swatch"><i style="--fill:#51456e"></i>Texto de aviso · #51456e</li><li class="swatch"><i style="--fill:#c4b6e6"></i>Borde de enlace · #c4b6e6</li><li class="swatch"><i style="--fill:#fcfcfe"></i>Detalle en móvil · #fcfcfe</li>
+<li class="swatch"><i style="--fill:#ecebf1"></i>Cancelado · #ecebf1</li><li class="swatch"><i style="--fill:#cfcbd8"></i>Borde cancelado · #cfcbd8</li><li class="swatch"><i style="--fill:#d5d2e0"></i>Borde integrantes · #d5d2e0</li>
 </ul>
 <p class="selected"><strong>Variante cálida · solo prototipos alta-y-correo</strong> · <code>--accent #8a6042</code> · hover <code>#754b31</code> · <code>--tint #f5ebe0</code> · texto sobre tint <code>#60442f</code> · borde cálido <code>#dcc8b8</code> · muestra <code>#eee2d5</code>. Contrastes: acento sobre blanco <code>5.23</code>, texto cálido sobre tint <code>7.54</code>.</p></section>
 <section class="card" aria-labelledby="forma"><h2 id="forma">Espaciado y forma</h2><h3>Espaciado · px</h3>
@@ -54,9 +55,9 @@ code{font:inherit}
 </div>
 <div class="stack">
 <section class="card" aria-labelledby="tipo"><h2 id="tipo">Tipografía del sistema</h2>
-<div class="type"><p class="t32">Título móvil <small class="small">32</small></p><p class="t30">Título <small class="small">30</small></p><p class="t24">Panel de detalle <small class="small">24</small></p><p class="t23">Bandeja <small class="small">23</small></p><p class="t21">Marca <small class="small">21</small></p><p class="t20">Ícono <small class="small">20</small></p><p class="t17">Tarjeta <small class="small">17</small></p><p>Cuerpo <small class="small">15</small></p><p class="t14">Descripción <small class="small">14</small></p><p class="t13">Control <small class="small">13</small></p><p class="small">Ayuda · 12</p><p class="eyebrow">Ceja · 11</p><p class="t10 muted">Dato compacto · 10</p></div>
+<div class="type"><p style="font-size:44px;line-height:1.08;letter-spacing:-1.2px">Portada <small class="small">44 / 34 móvil</small></p><p style="font-size:16px">Introducción de portada <small class="small">16</small></p><p class="t32">Título móvil <small class="small">32</small></p><p class="t30">Título <small class="small">30</small></p><p class="t24">Panel de detalle <small class="small">24</small></p><p class="t23">Bandeja <small class="small">23</small></p><p class="t21">Marca <small class="small">21</small></p><p class="t20">Ícono <small class="small">20</small></p><p class="t17">Tarjeta <small class="small">17</small></p><p>Cuerpo <small class="small">15</small></p><p class="t14">Descripción <small class="small">14</small></p><p class="t13">Control <small class="small">13</small></p><p class="small">Ayuda · 12</p><p class="eyebrow">Ceja · 11</p><p class="t10 muted">Dato compacto · 10</p></div>
 </section>
-<section class="card" aria-labelledby="componentes"><h2 id="componentes">Componentes</h2><p class="small" style="margin-bottom:12px">Muestras no interactivas.</p><div class="component-row"><span class="button primary">Acción principal</span><span class="button">Secundaria</span></div><div class="component-row"><span class="tag">Pendiente</span><span class="tag active">Activo</span></div><div class="component-row"><span class="prio alta">Alta</span><span class="prio media">Media</span><span class="prio baja">Baja</span><span class="role">Integrante</span><span class="role coord">Coordinación</span></div><p class="notice"><strong>Aviso contextual.</strong> Acompaña una acción o explica su alcance.</p><p class="ok"><strong>Cambios guardados.</strong> La tarea se actualizó en tu equipo.</p></section>
+<section class="card" aria-labelledby="componentes"><h2 id="componentes">Componentes</h2><p class="small" style="margin-bottom:12px">Muestras no interactivas.</p><div class="component-row"><span class="button primary">Acción principal</span><span class="button">Secundaria</span></div><div class="component-row"><span class="tag">Pendiente</span><span class="tag active">Activo</span><span class="tag" style="color:#514b60;background:#ecebf1;border-color:#cfcbd8">Cancelada</span></div><div class="component-row"><span class="prio alta">Alta</span><span class="prio media">Media</span><span class="prio baja">Baja</span><span class="role">Integrante</span><span class="role coord">Coordinación</span></div><p class="notice"><strong>Aviso contextual.</strong> Acompaña una acción o explica su alcance.</p><p class="ok"><strong>Cambios guardados.</strong> La tarea se actualizó en tu equipo.</p></section>
 </div>
 </div>
 </main>

@@ -1,0 +1,20 @@
+{
+  "title": "Norte · Landing con la demo a la vista",
+  "brief": "Dos propuestas de portada con el copy vigente y el mismo video, más visible. El aspecto SaaS viene de la composición y el marco de producto, no de agregar planes, suscripciones ni pagos.",
+  "artboards": [
+    {
+      "file": "01-demo-centrada.html",
+      "title": "Demo a gran formato",
+      "tradeoff": "Video de casi 900 px debajo del titular; se lee mejor el tablero, a cambio de que los tres pasos queden más abajo.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-demo-en-paralelo.html",
+      "title": "Demo en paralelo",
+      "tradeoff": "Video de unos 700 px al lado del titular; muestra la propuesta, el producto y los pasos de un vistazo, con menos detalle en el video.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

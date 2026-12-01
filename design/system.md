@@ -1,6 +1,6 @@
 # Norte · Sistema visual
 
-Sincronizado desde `public/board.css`, en modo lectura. La primera parte describe el sistema existente de la app; la variante marrón al final rige solo para los prototipos `design/alta-y-correo/` y no cambia `public/`.
+Sincronizado desde `public/board.css` y los estilos de portada de `public/index.html`, sin cambiar `public/`. La primera parte describe el sistema existente; la variante marrón al final rige solo para los prototipos `design/alta-y-correo/`.
 
 ## Colores base
 
@@ -37,6 +37,8 @@ Son literales del CSS, no propiedades personalizadas.
 | `#275c49` / `#e8f5ef` / `#c7e5d7` | Prioridad Baja: texto, fondo y borde | `public/board.css` |
 | `#faf8ff` / `#cfc7e6` / `#ada0d5` | Fondo, borde y borde al pasar del selector de equipo | `public/board.css` |
 | `#f5f3f8` / `#514b60` / `#dfdce7` | Fondo, texto y borde del rol integrante | `public/board.css` |
+| `#ecebf1` / `#514b60` / `#cfcbd8` | Fondo, texto y borde del estado cancelado | `public/board.css` |
+| `#d5d2e0` | Borde del acceso a integrantes en el menú de equipo | `public/board.css` |
 | `#23513d` / `#eff8f2` / `#bcdcc8` | Texto, fondo y borde de confirmación guardada | `public/board.css` |
 | `#8c1d1d` | Texto de cerrar sesión y error de acceso | `public/board.css` + `public/acceso.html` |
 | `#1c6b3a` | Texto de éxito en acceso | `public/acceso.html` |
@@ -52,6 +54,8 @@ Son literales del CSS, no propiedades personalizadas.
 | `21px`, `20px` | Marca e ícono de navegación | `public/board.css` |
 | `15px`, `14px`, `13px`, `12px`, `11px`, `10px` | Cuerpo, descripción, control, ayuda, ceja y dato compacto | `public/board.css` |
 | `400`, `600`, `650`, `700`, `750` | Pesos declarados según el componente | `public/board.css` |
+| `44px/1.08`, `34px` en móvil | Título de portada; `letter-spacing: -1.2px` | `public/index.html` |
+| `16px` | Texto introductorio de portada | `public/index.html` |
 
 ## Espaciado y adaptación
 
@@ -60,7 +64,9 @@ Son literales del CSS, no propiedades personalizadas.
 | `4px`, `6px`, `7px`, `8px`, `9px`, `10px` | Separaciones compactas, navegación, etiquetas y controles | `public/board.css` |
 | `12px`, `13px`, `14px`, `15px`, `16px`, `17px`, `18px` | Relleno y separación de controles, avisos y tarjetas | `public/board.css` |
 | `20px`, `22px`, `24px`, `26px`, `40px` | Márgenes de encabezado y relleno de paneles o página | `public/board.css` |
-| `1150px`, `850px` | Ajuste intermedio y reorganización móvil | `public/board.css` |
+| `1150px`, `850px` | Ajuste intermedio y reorganización móvil del tablero | `public/board.css` |
+| `1280px`, `900px` | Ancho máximo de la portada y punto de apilado | `public/index.html` |
+| `28px`, `32px`, `48px`, `56px`, `64px` | Separación de los pasos, tamaño del número y rellenos de la portada | `public/index.html` |
 
 ## Radios y sombras
 
@@ -80,9 +86,17 @@ Son literales del CSS, no propiedades personalizadas.
 - Prioridades con etiqueta explícita y borde propio: Alta `#8f272c` sobre `#fce9e8`, Media `#754614` sobre `#fff2d6`, Baja `#275c49` sobre `#e8f5ef`. Radio `999px`, sombra mínima.
 - Roles: integrante `#514b60` sobre `#f5f3f8`; coordinación `#4f309e` sobre `--tint` con borde `#d1c5f1`. No usar solo color para distinguir.
 - Selector de equipo: resumen `#faf8ff` con borde `#cfc7e6`, panel blanco con sombra `0 8px 30px`; confirmación guardada `#23513d` sobre `#eff8f2` con borde `#bcdcc8`.
-- Estados con etiqueta explícita sobre fondo neutro o violeta suave según corresponda. El borde tenue separa contenido, no identifica por sí solo un control.
-- Foco visible con borde `3px` violeta y separación `3px`. A `850px` se apilan las tarjetas y se simplifica el contexto; los prototipos conservan la etiqueta de simulación en móvil.
+- Estados con etiqueta explícita. El cancelado usa `#514b60` sobre `#ecebf1` con borde `#cfcbd8`. El borde tenue separa contenido, no identifica por sí solo un control.
+- Foco visible con borde `3px` violeta y separación `3px`. A `850px` se apilan las tarjetas del tablero y se simplifica el contexto.
+- Portada: un botón principal de `48px` de alto como mínimo, numeración de pasos de `32px` en violeta suave y video con radio `8px`. En móvil, el contenido se apila.
 - No agregar movimiento innecesario. Respetar `prefers-reduced-motion`.
+
+## Movimiento
+
+| Token | Valor | Uso | Fuente |
+| --- | --- | --- | --- |
+| `--ease-out-quint` | `cubic-bezier(0.22, 1, 0.36, 1)` | Entrada de paneles y ajuste de la grilla | `public/board.css` |
+| `150ms`, `220ms`, `240ms`, `260ms`, `320ms` | Transición de color, entradas de paneles y transiciones de grilla | `public/board.css` |
 
 ## Variante aprobada solo para prototipos `alta-y-correo`
 
