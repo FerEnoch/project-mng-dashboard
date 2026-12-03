@@ -395,7 +395,12 @@ rosterList.addEventListener('click', event => {
 const badge = task => `<span class="status ${STATUS_CLASS[task.status] ?? ''}">${escape(task.status)}</span>`;
 const priorityBadge = task => `<span class="priority-badge" data-priority="${escape(task.priority)}">${escape(task.priority)}</span>`;
 const isOwn = task => task.ownerId === board.snapshot().me.id;
-const owner = task => `${escape(task.owner)}${isOwn(task) ? ' <span class="you">Vos</span>' : ''}`;
+const assignmentBadge = task => {
+  if (!board.canCreateTasks || board.snapshot().view !== 'team') return '';
+  const state = task.assignmentState ?? (task.ownerId ? 'asignada' : null);
+  return state ? `<span class="assignment-badge">${state === 'asignada' ? 'Asignada' : 'Pendiente de confirmación'}</span>` : '';
+};
+const owner = task => `${escape(task.owner)}${isOwn(task) ? ' <span class="you">Vos</span>' : ''}${assignmentBadge(task)}`;
 const due = task => task.due
   ? `<time datetime="${escape(task.due)}">${escape(formatDate(task.due))}</time>`
   : '<span class="small">Sin fecha</span>';
@@ -418,7 +423,7 @@ function detailContent(task, { inline = false, teamView = false } = {}) {
   const owned = isOwn(task);
   const facts = !inline
     ? `<dl class="facts"><dt>Responsable</dt><dd class="person"><span class="avatar" aria-hidden="true">${escape(task.initials)}</span><span>${owner(task)}</span></dd><dt>Estado</dt><dd>${badge(task)}</dd><dt>Prioridad</dt><dd>${priorityBadge(task)}</dd><dt>Vencimiento</dt><dd>${due(task)}</dd></dl>`
-    : teamView ? `<p class="small team-task-due">Vencimiento: ${due(task)}</p>` : '';
+    : teamView ? `<p class="small team-task-due">Responsable: ${owner(task)} · Vencimiento: ${due(task)}</p>` : '';
   const editControl = teamView && board.canCreateTasks
     ? `<button class="edit-task" type="button" data-edit="${escape(task.id)}" aria-label="Editar la tarea: ${escape(task.title)}">${PENCIL_ICON}<span>Editar</span></button>`
     : '';
@@ -655,7 +660,7 @@ async function openTaskDialog(draft) {
     createFeedback(result.message, true);
     return;
   }
-  fillMemberOptions(result.members, result.pendientes ?? [], editing ? draft.task.ownerId : '');
+  fillMemberOptions(result.members, result.pendientes ?? [], editing ? (draft.task.pendingEmail ?? draft.task.ownerId) : '');
   memberSelect.disabled = createSave.disabled = false;
   createFeedback('');
 }
@@ -667,8 +672,7 @@ function fillMemberOptions(members, pendientes, selectedId) {
   memberSelect.replaceChildren(new Option('Sin responsable por ahora', ''));
   memberSelect.append(...members.map(({ id, nombre }) => new Option(nombre, id)));
   for (const { nombre, email } of pendientes) {
-    const pending = new Option(`${nombre || email} · pendiente de confirmación`, '__pendiente__');
-    pending.disabled = true;
+    const pending = new Option(`${nombre || email} · pendiente de confirmación`, email);
     memberSelect.append(pending);
   }
   memberSelect.append(new Option('Invitar un nuevo integrante', INVITE_OPTION));
@@ -697,8 +701,7 @@ taskInviteDialog.addEventListener('cancel', (event) => {
   if (inviteBusy) event.preventDefault();
 });
 
-// Leaving the modal (cancel, Esc or a saved invitation) never keeps the
-// invitation option selected: the task just saves without a responsable.
+// Cancel or Esc never leaves the invitation action selected.
 taskInviteDialog.addEventListener('close', () => {
   if (memberSelect.value === INVITE_OPTION) memberSelect.value = '';
 });
@@ -733,11 +736,16 @@ taskInviteForm.addEventListener('submit', async (event) => {
   memberSelect.value = '';
   createFeedback(`Enviamos la invitación a ${String(fields.email).trim()}. Cuando confirme, va a aparecer como integrante.`);
   // Refresh the selector so the new pending invitee is visible right away.
+  const invitedEmail = String(fields.email).trim().normalize('NFC').toLowerCase();
   try {
     const refreshed = await board.loadMembers();
-    if (refreshed.ok) fillMemberOptions(refreshed.members, refreshed.pendientes ?? [], memberSelect.value);
+    if (refreshed.ok) fillMemberOptions(refreshed.members, refreshed.pendientes ?? [], invitedEmail);
   } catch {
-    // The pending invitee appears the next time the dialog opens.
+    // Keep the invitation selectable even if refreshing the roster fails.
+  }
+  if (memberSelect.value !== invitedEmail) {
+    memberSelect.append(new Option(`${fields.nombre || invitedEmail} · pendiente de confirmación`, invitedEmail));
+    memberSelect.value = invitedEmail;
   }
 });
 

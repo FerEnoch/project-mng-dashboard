@@ -6,12 +6,13 @@ import { createTestD1 } from '../tools/sqlite-d1.mjs';
 import { onRequestPost as solicitar } from '../functions/api/acceso/solicitar.js';
 import { onRequestPost as confirmar } from '../functions/api/acceso/confirmar.js';
 import { onRequestPost as salir } from '../functions/api/acceso/salir.js';
-import { listarTareas } from '../functions/_shared/tareas.mjs';
+import { listarTareas, crearTarea, actualizarTarea } from '../functions/_shared/tareas.mjs';
+import { listarAvisos } from '../functions/_shared/avisos.mjs';
 import { listarEquipos, verEquipo } from '../functions/_shared/equipos.mjs';
 import * as equiposRoute from '../functions/api/equipos/index.js';
 import * as rosterRoute from '../functions/api/equipos/[equipo]/integrantes.js';
 
-const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql', '0005_pending-task-assign.sql']
   .map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://tablero.example';
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -335,6 +336,115 @@ test('el correo de invitación lleva el mensaje del coordinador y el mismo enlac
   assert.ok(withoutMessage.text.includes('Operaciones de clientes'), 'sigue siendo un correo de invitación');
   assert.ok(withoutMessage.text.includes('Confirmá tu acceso con el enlace de abajo para sumarte al equipo.'),
     'sin mensaje va el texto estándar de invitación');
+});
+
+test('reservas pendientes son privadas, se reclaman al canjear y una reasignación las invalida', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const equipo = 'eq-operaciones';
+  const manage = roster(env, equipo);
+  await manage('POST', admin, { email: 'testigo@ejemplo.com', rol: 'integrante' });
+  const memberLogin = await call(confirmar, postRequest('/api/acceso/confirmar', { token: tokenFromCall(mail.calls.at(-1)) }), env);
+  const member = memberLogin.headers.get('set-cookie').split(';')[0];
+  await manage('POST', admin, { email: 'invitada@ejemplo.com', rol: 'integrante', nombre: 'Invitada' });
+  const token = tokenFromCall(mail.calls.at(-1));
+  const path = `/api/equipos/${equipo}/tareas`;
+  const create = async titulo => {
+    const response = await call(crearTarea, postRequest(path, { titulo, responsable: 'invitada@ejemplo.com' }, { cookie: admin }), env, { equipo });
+    assert.equal(response.status, 201);
+    return (await response.json()).tarea;
+  };
+  const kept = await create('Reservada');
+  const changed = await create('Reasignada');
+  assert.deepEqual(kept.responsablePendiente, { email: 'invitada@ejemplo.com', nombre: 'Invitada' });
+  const list = async cookie => (await (await call(listarTareas, getRequest(path, { cookie }), env, { equipo })).json()).tareas;
+  assert.equal((await list(admin)).find(row => row.id === kept.id).responsablePendiente.email, 'invitada@ejemplo.com');
+  assert.ok(!JSON.stringify(await list(member)).includes('invitada@ejemplo.com'));
+  const patch = (cookie, id, body) => call(actualizarTarea, new Request(`${ORIGIN}${path}/${id}`, { method: 'PATCH', headers: { origin: ORIGIN, cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { equipo, tarea: id });
+  assert.equal((await patch(member, kept.id, { responsable: 'usr-valentina' })).status, 403);
+  assert.equal((await patch(admin, changed.id, { responsable: 'usr-valentina' })).status, 200);
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+  assert.equal(login.status, 200);
+  const invitedCookie = login.headers.get('set-cookie').split(';')[0];
+  const invited = await readTeams(env, invitedCookie);
+  const after = await list(invitedCookie);
+  assert.equal(after.find(row => row.id === kept.id).responsable.id, invited.id);
+  assert.equal(after.find(row => row.id === changed.id).responsable.id, 'usr-valentina');
+  const notices = await (await call(listarAvisos, getRequest('/api/avisos', { cookie: invitedCookie }), env)).json();
+  assert.deepEqual(notices.avisos.map(row => row.taskId), [kept.id]);
+  assert.equal((await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env)).status, 401);
+});
+
+test('reasignar la única tarea reservada no cancela la invitación al equipo', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const equipo = 'eq-operaciones';
+  const email = 'sin-reserva@ejemplo.com';
+  const path = `/api/equipos/${equipo}/tareas`;
+  assert.equal((await roster(env, equipo)('POST', admin, { email, rol: 'integrante' })).status, 202);
+  const token = tokenFromCall(mail.calls.at(-1));
+  const created = await call(crearTarea, postRequest(path, { titulo: 'Única reserva', responsable: email }, { cookie: admin }), env, { equipo });
+  assert.equal(created.status, 201);
+  const { tarea } = await created.json();
+  assert.equal(tarea.responsablePendiente.email, email);
+  const reassigned = await call(actualizarTarea, new Request(`${ORIGIN}${path}/${tarea.id}`, {
+    method: 'PATCH', headers: { origin: ORIGIN, cookie: admin, 'content-type': 'application/json' },
+    body: JSON.stringify({ responsable: 'usr-valentina' })
+  }), env, { equipo, tarea: tarea.id });
+  assert.equal(reassigned.status, 200);
+  const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const session = await readTeams(env, cookie);
+  assert.deepEqual(session.equipos, [{ id: equipo, nombre: 'Operaciones de clientes', rol: 'integrante' }]);
+  const board = await call(listarTareas, getRequest(path, { cookie }), env, { equipo });
+  assert.equal(board.status, 200);
+  const row = (await board.json()).tareas.find(({ id }) => id === tarea.id);
+  assert.equal(row.responsable.id, 'usr-valentina');
+  assert.ok(!row.responsablePendiente);
+  const notices = await call(listarAvisos, getRequest('/api/avisos', { cookie }), env);
+  assert.equal(notices.status, 200);
+  assert.deepEqual((await notices.json()).avisos, []);
+});
+
+test('una reserva concurrente con el canje no queda huérfana', async (t) => {
+  const db = seed();
+  const mail = captureMail();
+  t.after(() => { mail.restore(); db.close(); });
+  const env = makeEnv(db);
+  const admin = await signIn(env, mail, 'valentina.ruiz@ejemplo.com');
+  const equipo = 'eq-operaciones';
+  await roster(env, equipo)('POST', admin, { email: 'carrera@ejemplo.com', rol: 'integrante' });
+  const token = tokenFromCall(mail.calls.at(-1));
+  const prepare = db.prepare;
+  let invitedCookie;
+  db.prepare = sql => {
+    const statement = prepare(sql);
+    if (sql.startsWith('SELECT 1 AS present FROM pending_team_invites')) {
+      const first = statement.first;
+      statement.first = async () => {
+        const invite = await first();
+        const login = await call(confirmar, postRequest('/api/acceso/confirmar', { token }), env);
+        assert.equal(login.status, 200);
+        invitedCookie = login.headers.get('set-cookie').split(';')[0];
+        return invite;
+      };
+    }
+    return statement;
+  };
+  const path = `/api/equipos/${equipo}/tareas`;
+  const created = await call(crearTarea, postRequest(path, { titulo: 'Carrera', responsable: 'carrera@ejemplo.com' }, { cookie: admin }), env, { equipo });
+  assert.equal(created.status, 201);
+  const task = (await created.json()).tarea;
+  const invited = await readTeams(env, invitedCookie);
+  assert.equal(task.responsable.id, invited.id);
+  assert.ok(!task.responsablePendiente);
 });
 
 test('invitar desde el diálogo de nueva tarea deja ver el tablero tras canjear, sin auto-login', async (t) => {

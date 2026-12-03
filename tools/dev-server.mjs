@@ -23,7 +23,7 @@ import { listarTareas, crearTarea, actualizarTarea, eliminarTarea } from '../fun
 import { listarAvisos, marcarAvisoLeido, eliminarAviso } from '../functions/_shared/avisos.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql', '0005_pending-task-assign.sql']
   .map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'))
   .join('\n');
 const PORT = Number(process.env.PORT || 8788);

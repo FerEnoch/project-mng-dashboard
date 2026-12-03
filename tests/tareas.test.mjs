@@ -11,7 +11,8 @@ const ACCESS_SCHEMA = readFileSync(new URL('../migrations/0001_access.sql', impo
 const TASK_SCHEMA = [
   readFileSync(new URL('../migrations/0002_tareas.sql', import.meta.url), 'utf8'),
   readFileSync(new URL('../migrations/0003_avisos.sql', import.meta.url), 'utf8'),
-  readFileSync(new URL('../migrations/0004_equipos-bootstrap.sql', import.meta.url), 'utf8')
+  readFileSync(new URL('../migrations/0004_equipos-bootstrap.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('../migrations/0005_pending-task-assign.sql', import.meta.url), 'utf8')
 ].join('\n');
 const ORIGIN = 'https://tablero.example';
 

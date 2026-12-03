@@ -15,6 +15,7 @@ import {
   listTeams,
   SESSION_TTL_MS
 } from '../../_shared/access.mjs';
+import { crearAviso } from '../../_shared/avisos.mjs';
 
 const CONSUME_CHALLENGE = `
   UPDATE login_challenges
@@ -75,6 +76,13 @@ export async function onRequestPost({ request, env }) {
   // The member can disappear between the transaction and this lookup; the
   // session is then useless, so it is discarded instead of failing.
   if (!member) return json({ ok: false, error: 'Sesión inválida o vencida.' }, 401, { 'set-cookie': clearedSessionCookie() });
+  // The trigger marks exactly the tasks claimed by this redemption, including
+  // reservations created while the request was waiting to consume the link.
+  const claimed = await env.DB.prepare('SELECT id, title, team_id FROM tasks WHERE assignment_claim = ? AND assignee_id = ?')
+    .bind(consumptionId, member.id).all();
+  for (const task of claimed.results) {
+    await crearAviso(env, { userId: member.id, teamId: task.team_id, task });
+  }
   const teams = await listTeams(env, { user_id: member.id });
 
   return json(

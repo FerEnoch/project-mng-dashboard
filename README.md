@@ -51,6 +51,7 @@ All user-facing text, accessible labels, sample content and formatted dates use 
 - `migrations/0002_tareas.sql`: tasks, with one team and one responsible member each.
 - `migrations/0003_avisos.sql`: per-member notices (`asignacion` and `edicion`) that cascade away with their task.
 - `migrations/0004_equipos-bootstrap.sql`: pending email invitations, acceptance on verified redemption and cleanup on membership removal.
+- `migrations/0005_pending-task-assign.sql`: pending task reservations and assignment when an invitation is redeemed.
 - `tools/`: local development harness and the SQLite adapter that also backs the tests.
 
 Changes to the demo board exist only in the current page's memory and reset on reload. Other members' status updates are rejected by the local model, and snapshots are defensive copies. **This is fixture-level UX, not real authorization.** When the visitor has no session the board stays in demo mode; with a session it reads and writes the signed-in member's team through the API. The signed-in coordinator can create, edit and assign tasks from the Team view, save a task without a responsable, invite a new integrante from the responsable selector, change any task's status and delete tasks in any status; the inbox shows only the signed-in member's unseen notices. Nothing is deployed and no provider account is verified.
@@ -85,7 +86,7 @@ Cloudflare Pages serves `public/` as the static output; `functions/` at the repo
 
 | Binding / variable | Purpose |
 | --- | --- |
-| `DB` | D1 database with migrations `0001_access.sql` through `0004_equipos-bootstrap.sql` applied, in order. |
+| `DB` | D1 database with migrations `0001_access.sql` through `0005_pending-task-assign.sql` applied, in order. |
 | `APP_ORIGIN` | Exact canonical origin of the deployment, without a trailing slash. Requests from any other origin are rejected. |
 | `MAIL_FROM` | Configured sender, for example `Tablero <acceso@example.com>`. |
 | `RESEND_API_KEY` | Secret for the mail provider. Never commit it. |
@@ -97,6 +98,7 @@ npx wrangler d1 execute DB --local --file=migrations/0001_access.sql
 npx wrangler d1 execute DB --local --file=migrations/0002_tareas.sql
 npx wrangler d1 execute DB --local --file=migrations/0003_avisos.sql
 npx wrangler d1 execute DB --local --file=migrations/0004_equipos-bootstrap.sql
+npx wrangler d1 execute DB --local --file=migrations/0005_pending-task-assign.sql
 npx wrangler pages dev --d1 DB --local-protocol https
 ```
 
@@ -110,6 +112,8 @@ npx wrangler pages dev --d1 DB --local-protocol https
 4. Removal immediately revokes team access from existing sessions and releases the person's team assignments and notices. The last active coordinator cannot be removed or demoted.
 
 ### Tasks
+
+Coordination can select an invited email as a task's responsable. The task is reserved **pendiente de confirmación** until that person redeems the invitation, when it is assigned to them and appears on their board with an in-app notice. The coordinator's board distinguishes pending from assigned in rows, cards and detail; integrantes never receive pending email addresses. Editing the responsable replaces or clears the reservation, so redeeming the earlier invitation cannot claim that task. The invitation itself can still grant team membership.
 
 Each task belongs to one team and can have one responsible member of that team, with `estado` (`pendiente`, `en curso`, `en revision`, `completada`, `cancelada`) and `prioridad` (`baja`, `media`, `alta`). The server validates every write. A coordinator can create a task (with an active member, or without a responsable to assign later), edit any task from the same dialog (pencil **Editar**), change any task's status from the team-view detail (**Actualizar el estado**), and delete a task in **any status**; deletion is a hard delete, the task's notices go with it through the `0003_avisos.sql` cascade, and the assignee — if any, and not the actor — receives a deletion email with no task link. Assigning to another person creates an in-app notice and, when mail is configured, an email; self-assignment does not send a notice. A coordinator edit that keeps the responsible member and changes the task's content (title, description, priority or due date) writes an `edicion` notice and sends the assignee its own edit email; a status-only change or an edit that changes nothing sends no notice and no email. Changing the responsible member follows the reassignment flow instead. Concurrent edits are resolved by the last write. Notice titles and assignment, edit and deletion emails address the task by its title, never by its `TSK-…` id; the id stays only as stored metadata.
 
@@ -158,7 +162,7 @@ Useful selectors:
 - Desktop: `#tasks tbody tr` (six in team view) — clicking anywhere on a row (`tr[data-task]`) opens its detail; `#toggle-OPS-043`, `#detail-title`. Your own task in the team view shows a **Ver en mis tareas** link (`[data-open-my]`); a signed-in coordinator also sees `[data-edit]` pencil controls, the `[data-delete]` **Eliminar** control and the **Actualizar el estado** select on every team-view detail.
 - Mobile: `.task-card` (two in My tasks, six in team view) — tapping the card opens its detail; `#toggle-OPS-041[aria-expanded]`, `#detail-OPS-041`. The **Ver en mis tareas** link also works from expanded team cards, and a tap inside an expanded detail never closes it.
 - Update: `#toggle-OPS-041`, `#status-OPS-041`, `form[data-update="OPS-041"] .apply-status`, `#feedback[role="status"]`.
-- Creation and edit: `#new-task` in the coordinator's Team view, `#create-task-dialog[open]`, `#create-member` (no longer required: the empty value saves without a responsable), `#create-save`; the pencil `[data-edit]` reopens the same dialog preloaded; `#create-member option[value="invitar-nuevo-integrante"]` opens `#task-invite-dialog` with `#task-invite-name`, `#task-invite-email`, `#task-invite-role`, `#task-invite-message` and `#task-invite-save`. Pending invitees appear as disabled options with **pendiente de confirmación**.
+- Creation and edit: `#new-task` in the coordinator's Team view, `#create-task-dialog[open]`, `#create-member` (no longer required: the empty value saves without a responsable), `#create-save`; the pencil `[data-edit]` reopens the same dialog preloaded; `#create-member option[value="invitar-nuevo-integrante"]` opens `#task-invite-dialog` with `#task-invite-name`, `#task-invite-email`, `#task-invite-role`, `#task-invite-message` and `#task-invite-save`. Pending invitees are selectable as **pendiente de confirmación**; the invited person is selected after a successful invitation.
 - Delete: in the coordinator's Team view, a `[data-delete]` **Eliminar** control appears on every task detail, whatever its status; it confirms, sends the DELETE, removes the row and reports through `#feedback`. It never appears for an integrante.
 - Notice: `#notice-link`, `#inbox-view`, `[data-notice-open]`; opening a notice deletes it and selects its task. In demo mode the inbox keeps the sample notice; signed in, it lists the member's unseen notices only.
 - Access page: `#request-form`, `#email`, `#request-submit`, `#start-submit`, `#token-panel`, `#confirm-button`, `#session-panel`, `#team-list a`, `#create-team-form`, `#sign-out`, `#feedback`. After confirming access, `#session-title` receives script focus: the ring must stay keyboard-only (`:focus-visible`), so verify manually that a mouse-only flow shows no ring on **Elegí tu equipo** and that Tab navigation still rings.

@@ -2,7 +2,7 @@
 // follow the agreed rules: coordination manages the board, and a member may
 // only change the status of a task assigned to them.
 
-import { json, readJson, readSession, findTeam, randomToken, appOrigin } from './access.mjs';
+import { json, readJson, readSession, findTeam, randomToken, appOrigin, normalizeEmail } from './access.mjs';
 import { crearAviso } from './avisos.mjs';
 import { mailConfigured, sendAssignmentNotice, sendEditNotice, sendDeletionNotice } from './mail.mjs';
 
@@ -12,21 +12,24 @@ const MAX_TASK_BODY = 8192;
 
 const SELECT_TASKS = `
   SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at, t.updated_at,
-         t.assignee_id, u.display_name AS assignee_name
+         t.assignee_id, u.display_name AS assignee_name, t.pending_assignee_email, p.display_name AS pending_name
   FROM tasks t
   LEFT JOIN users u ON u.id = t.assignee_id
+  LEFT JOIN users p ON p.email_normalized = t.pending_assignee_email
   WHERE t.team_id = ?
   ORDER BY t.created_at, t.id`;
 
 const SELECT_TASK = `
   SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.created_at, t.updated_at,
-         t.assignee_id, u.display_name AS assignee_name
+         t.assignee_id, u.display_name AS assignee_name, t.pending_assignee_email, p.display_name AS pending_name
   FROM tasks t
   LEFT JOIN users u ON u.id = t.assignee_id
+  LEFT JOIN users p ON p.email_normalized = t.pending_assignee_email
   WHERE t.id = ? AND t.team_id = ?`;
 
-function taskView(row) {
+function taskView(row, coordinator = false) {
   return {
+    ...(coordinator && row.pending_assignee_email ? { responsablePendiente: { email: row.pending_assignee_email, nombre: row.pending_name } } : {}),
     id: row.id,
     titulo: row.title,
     descripcion: row.description,
@@ -88,6 +91,15 @@ async function resolveAssignee(env, teamId, value) {
   return member ? member.id : undefined;
 }
 
+async function resolveReservation(env, teamId, value) {
+  const id = await resolveAssignee(env, teamId, value);
+  if (id !== undefined) return { id, email: null };
+  const email = normalizeEmail(value);
+  if (!email) return undefined;
+  const invite = await env.DB.prepare('SELECT 1 AS present FROM pending_team_invites WHERE team_id = ? AND email_normalized = ?').bind(teamId, email).first();
+  return invite ? { id: null, email } : undefined;
+}
+
 // The member affected by a task write gets an in-app notice and, when a
 // sender is configured, an email. The email never blocks saving the task.
 async function notifyMember(env, { userId, teamId, teamName, task, kind, waitUntil, sendEmail }) {
@@ -138,7 +150,7 @@ export async function listarTareas({ request, env, params }) {
   const context = await requireTeam(request, env, params);
   if (context.failure) return context.failure;
   const result = await env.DB.prepare(SELECT_TASKS).bind(context.team.id).all();
-  return json({ ok: true, tareas: result.results.map(taskView) });
+  return json({ ok: true, tareas: result.results.map(row => taskView(row, isCoordinator(context.team))) });
 }
 
 export async function crearTarea({ request, env, params, waitUntil }) {
@@ -167,17 +179,18 @@ export async function crearTarea({ request, env, params, waitUntil }) {
   if (!PRIORIDADES.includes(priority)) return json({ ok: false, error: 'La prioridad no es válida.' }, 400);
   const dueDate = readDueDate(body.vencimiento);
   if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
-  const assigneeId = await resolveAssignee(env, context.team.id, body.responsable);
-  if (assigneeId === undefined) {
+  const reservation = await resolveReservation(env, context.team.id, body.responsable);
+  if (reservation === undefined) {
     return json({ ok: false, error: 'La persona responsable no pertenece al equipo.' }, 400);
   }
 
+  const { id: assigneeId, email: pendingEmail } = reservation;
   const now = new Date().toISOString();
   const id = `TSK-${randomToken(5).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`;
   await env.DB
     .prepare(
-      `INSERT INTO tasks (id, team_id, title, description, status, priority, assignee_id, created_by, due_date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'pendiente', ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO tasks (id, team_id, title, description, status, priority, assignee_id, created_by, due_date, created_at, updated_at, pending_assignee_email)
+       VALUES (?, ?, ?, ?, 'pendiente', ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -189,20 +202,21 @@ export async function crearTarea({ request, env, params, waitUntil }) {
       context.session.user_id,
       dueDate,
       now,
-      now
+      now,
+      pendingEmail
     )
     .run();
 
   const created = await env.DB.prepare(SELECT_TASK).bind(id, context.team.id).first();
   await notifyAssignee(env, {
-    userId: assigneeId,
+    userId: created.assignee_id,
     actorId: context.session.user_id,
     teamId: context.team.id,
     teamName: context.team.name,
     task: { id: created.id, title: created.title },
     waitUntil
   });
-  return json({ ok: true, tarea: taskView(created) }, 201);
+  return json({ ok: true, tarea: taskView(created, true) }, 201);
 }
 
 export async function actualizarTarea({ request, env, params, waitUntil }) {
@@ -243,25 +257,26 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
   if (!PRIORIDADES.includes(priority)) return json({ ok: false, error: 'La prioridad no es válida.' }, 400);
   const dueDate = 'vencimiento' in body ? readDueDate(body.vencimiento) : current.due_date;
   if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
-  const assigneeId = 'responsable' in body
-    ? await resolveAssignee(env, context.team.id, body.responsable)
-    : current.assignee_id;
-  if (assigneeId === undefined) {
+  const reservation = 'responsable' in body
+    ? await resolveReservation(env, context.team.id, body.responsable)
+    : { id: current.assignee_id, email: current.pending_assignee_email };
+  if (reservation === undefined) {
     return json({ ok: false, error: 'La persona responsable no pertenece al equipo.' }, 400);
   }
 
+  const { id: assigneeId, email: pendingEmail } = reservation;
   const now = new Date().toISOString();
   await env.DB
     .prepare(
       `UPDATE tasks
-       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, due_date = ?, updated_at = ?
+       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, pending_assignee_email = ?, assignment_claim = NULL, due_date = ?, updated_at = ?
        WHERE id = ? AND team_id = ?`
     )
-    .bind(title, description, status, priority, assigneeId, dueDate, now, params.tarea, context.team.id)
+    .bind(title, description, status, priority, assigneeId, pendingEmail, dueDate, now, params.tarea, context.team.id)
     .run();
 
   const updated = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
-  const reassigned = 'responsable' in body && assigneeId && assigneeId !== current.assignee_id;
+  const reassigned = 'responsable' in body && updated.assignee_id && updated.assignee_id !== current.assignee_id;
   // S2: only a material content change counts as an edit. A PATCH that only
   // changes the status, or that changes nothing, never notifies.
   const materialEdit = title !== current.title
@@ -270,7 +285,7 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
     || dueDate !== current.due_date;
   if (reassigned) {
     await notifyAssignee(env, {
-      userId: assigneeId,
+      userId: updated.assignee_id,
       actorId: context.session.user_id,
       teamId: context.team.id,
       teamName: context.team.name,
@@ -290,7 +305,7 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
       waitUntil
     });
   }
-  return json({ ok: true, tarea: taskView(updated) });
+  return json({ ok: true, tarea: taskView(updated, coordinator) });
 }
 
 // Coordination clears tasks off the board in any status (D1). The delete is

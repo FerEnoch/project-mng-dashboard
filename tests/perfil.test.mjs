@@ -8,7 +8,7 @@ import { listarEquipos } from '../functions/_shared/equipos.mjs';
 import { actualizarPerfil } from '../functions/_shared/equipos.mjs';
 import { listarTareas } from '../functions/_shared/tareas.mjs';
 
-const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql']
+const SCHEMA = ['0001_access.sql', '0002_tareas.sql', '0003_avisos.sql', '0004_equipos-bootstrap.sql', '0005_pending-task-assign.sql']
   .map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n');
 const ORIGIN = 'https://tablero.example';
 

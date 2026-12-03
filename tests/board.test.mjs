@@ -4,6 +4,27 @@ import { readFile } from 'node:fs/promises';
 import { BREAKPOINT, createBoard, formatDate, navigation } from '../public/board-state.mjs';
 import * as api from '../public/board-api.mjs';
 
+test('pending assignment is distinguished from an assigned member in the board model', () => {
+  const base = { id: 'TSK-1', titulo: 'Preparar', estado: 'pendiente', prioridad: 'media' };
+  const pending = api.toTask({ ...base, responsablePendiente: { email: 'nueva@ejemplo.com', nombre: 'Nueva' } }, 'eq-1');
+  assert.equal(pending.owner, 'Nueva');
+  assert.equal(pending.pendingEmail, 'nueva@ejemplo.com');
+  assert.equal(pending.assignmentState, 'pendiente de confirmación');
+  const assigned = api.toTask({ ...base, responsable: { id: 'u1', nombre: 'Integrante' } }, 'eq-1');
+  assert.equal(assigned.assignmentState, 'asignada');
+});
+
+test('coordinator assignment badges are wired into row, card and detail without exposing them to integrantes', async () => {
+  const source = await readFile(new URL('../public/board.mjs', import.meta.url), 'utf8');
+  assert.match(source, /if \(!board\.canCreateTasks \|\| board\.snapshot\(\)\.view !== 'team'\) return ''/);
+  assert.match(source, /state === 'asignada' \? 'Asignada' : 'Pendiente de confirmación'/);
+  assert.match(source, /const owner = task => .*assignmentBadge\(task\)/);
+  assert.match(source, /<td class="owner">\$\{owner\(task\)\}<\/td>/);
+  assert.match(source, /class="team-task-owner"[^>]*>\$\{owner\(task\)\}/);
+  assert.match(source, /Responsable: \$\{owner\(task\)\}/);
+  assert.match(source, /new Option\(`\$\{nombre \|\| email\} · pendiente de confirmación`, email\)/);
+});
+
 test('Spanish document, navigation and sample content', async () => {
   const html = await readFile(new URL('../public/tablero.html', import.meta.url), 'utf8');
   assert.match(html, /<html lang="es">/);
