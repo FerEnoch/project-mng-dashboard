@@ -257,23 +257,16 @@ export async function actualizarTarea({ request, env, params, waitUntil }) {
   if (!PRIORIDADES.includes(priority)) return json({ ok: false, error: 'La prioridad no es válida.' }, 400);
   const dueDate = 'vencimiento' in body ? readDueDate(body.vencimiento) : current.due_date;
   if (dueDate === undefined) return json({ ok: false, error: 'La fecha de vencimiento no es válida.' }, 400);
-  const reservation = 'responsable' in body
-    ? await resolveReservation(env, context.team.id, body.responsable)
-    : { id: current.assignee_id, email: current.pending_assignee_email };
+  const touchesAssignee = 'responsable' in body;
+  const reservation = touchesAssignee ? await resolveReservation(env, context.team.id, body.responsable) : null;
   if (reservation === undefined) {
     return json({ ok: false, error: 'La persona responsable no pertenece al equipo.' }, 400);
   }
 
-  const { id: assigneeId, email: pendingEmail } = reservation;
   const now = new Date().toISOString();
-  await env.DB
-    .prepare(
-      `UPDATE tasks
-       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, pending_assignee_email = ?, assignment_claim = NULL, due_date = ?, updated_at = ?
-       WHERE id = ? AND team_id = ?`
-    )
-    .bind(title, description, status, priority, assigneeId, pendingEmail, dueDate, now, params.tarea, context.team.id)
-    .run();
+  const assignmentSet = touchesAssignee ? ', assignee_id = ?, pending_assignee_email = ?, assignment_claim = NULL' : '';
+  const assignmentArgs = touchesAssignee ? [reservation.id, reservation.email] : [];
+  await env.DB.prepare(`UPDATE tasks SET title = ?, description = ?, status = ?, priority = ?${assignmentSet}, due_date = ?, updated_at = ? WHERE id = ? AND team_id = ?`).bind(title, description, status, priority, ...assignmentArgs, dueDate, now, params.tarea, context.team.id).run();
 
   const updated = await env.DB.prepare(SELECT_TASK).bind(params.tarea, context.team.id).first();
   const reassigned = 'responsable' in body && updated.assignee_id && updated.assignee_id !== current.assignee_id;
